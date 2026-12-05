@@ -1,4 +1,4 @@
-import { getGoogleAccessToken } from './google.js';
+import { getGoogleAccessToken, getUserDriveAccessToken } from './google.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -195,6 +195,7 @@ export default {
 
       // 4. POST /api/drive/resumable-init (Direct Paid Google Drive Video/Photo Upload)
       if (url.pathname === '/api/drive/resumable-init' && request.method === 'POST') {
+        const driveToken = await getUserDriveAccessToken(env);
         const { dropId, folderId, fileName, mimeType, origin } = await request.json();
         let parentId = folderId;
         if (!parentId && dropId) {
@@ -206,7 +207,7 @@ export default {
               const masterId = env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
               const fRes = await fetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true', {
                 method: 'POST',
-                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                headers: { Authorization: `Bearer ${driveToken}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   name: `${drop.dropId} - ${drop.theme || drop.model || 'Batch'}`,
                   mimeType: 'application/vnd.google-apps.folder',
@@ -234,7 +235,7 @@ export default {
         const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${driveToken}`,
             'Content-Type': 'application/json; charset=UTF-8',
             'X-Upload-Content-Type': mimeType || 'video/mp4',
             Origin: origin
@@ -295,11 +296,12 @@ export default {
 
       // 6. POST /api/drops/create (Pre-Decal Batch + Drive Folder)
       if (url.pathname === '/api/drops/create' && request.method === 'POST') {
+        const driveToken = await getUserDriveAccessToken(env);
         const { theme, model, color } = await request.json();
         const parentId = env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
         const folderRes = await fetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true', {
           method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          headers: { Authorization: `Bearer ${driveToken}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name: `${theme} - ${model}`,
             mimeType: 'application/vnd.google-apps.folder',
@@ -318,6 +320,7 @@ export default {
 
       // 7. POST /api/admin/migrate-r2-to-drive (One-time R2 -> Google Drive migration)
       if (url.pathname === '/api/admin/migrate-r2-to-drive' && request.method === 'POST') {
+        const driveToken = await getUserDriveAccessToken(env);
         const { dropIds } = await request.json();
         const { headers, items } = await fetchDropsSheet(env, token);
         const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
@@ -346,7 +349,7 @@ export default {
             const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
               method: 'POST',
               headers: {
-                Authorization: `Bearer ${token}`,
+                Authorization: `Bearer ${driveToken}`,
                 'Content-Type': 'application/json; charset=UTF-8',
                 'X-Upload-Content-Type': contentType
               },

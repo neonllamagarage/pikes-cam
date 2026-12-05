@@ -78,6 +78,28 @@ export async function getGoogleAccessToken(env, scopes) {
   return data.access_token;
 }
 
+export async function getUserDriveAccessToken(env) {
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GOOGLE_REFRESH_TOKEN) {
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: env.GOOGLE_CLIENT_ID,
+        client_secret: env.GOOGLE_CLIENT_SECRET,
+        refresh_token: env.GOOGLE_REFRESH_TOKEN,
+        grant_type: 'refresh_token',
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Google OAuth refresh error (${res.status}): ${errText}`);
+    }
+    const data = await res.json();
+    return data.access_token;
+  }
+  return getGoogleAccessToken(env, ['https://www.googleapis.com/auth/drive']);
+}
+
 export async function fetchDropsSheet(env) {
   const sheetId = env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
   const range = env.DROPS_SHEET_RANGE || 'Drops!A1:Z500';

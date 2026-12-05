@@ -1,6 +1,6 @@
 // ==========================================
 // UNIVERSAL MANIFEST: LlamaCam
-// EXPORT DATE: 2026-12-05T02:56:26.573Z
+// EXPORT DATE: 2026-12-05T03:22:23.250Z
 // ==========================================
 
 // --- FILE: AGENTS.md ---
@@ -45,7 +45,7 @@ Whenever the user pastes a `=== GEMINI HANDOFF ===` block:
 
 
 // --- FILE: public/sw.js ---
-const CACHE_NAME = 'llamacam-v1.0.2';
+const CACHE_NAME = 'llamacam-v1.0.3';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -141,7 +141,7 @@ self.addEventListener('fetch', (event) => {
     <div class="flex items-center gap-2">
       <span class="text-lg">🦙</span>
       <span class="font-black text-sm tracking-wider text-white">LLAMACAM</span>
-      <span class="text-[10px] font-mono text-slate-500">v1.0.2</span>
+      <span class="text-[10px] font-mono text-slate-500">v1.0.3</span>
     </div>
     <button id="syncPill" onclick="alert(lastSyncError || 'Queue healthy'); flushUploadQueue();" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5 cursor-pointer active:scale-95">
       <span>✔</span> <span>Synced</span>
@@ -518,47 +518,31 @@ self.addEventListener('fetch', (event) => {
     }
 
     async function uploadNlgPhotoToR2(item) {
-      try {
-        const init = await workerFetch('/api/drive/resumable-init', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            dropId: item.dropId,
-            folderId: item.driveFolderId,
-            fileName: `[${item.slotKey}]_${item.dropId}.jpg`,
-            mimeType: item.blob.type || 'image/jpeg',
-            origin: window.location.origin
-          })
-        });
-        const putRes = await fetch(init.sessionUri, {
-          method: 'PUT',
-          headers: { 'Content-Type': item.blob.type || 'image/jpeg' },
-          body: item.blob
-        });
-        if (!putRes.ok) throw new Error(`Drive photo upload failed (${putRes.status})`);
-        const uploaded = await putRes.json();
-        await workerFetch('/api/drops/sync-media', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, driveFileId: uploaded.id })
-        });
-        return;
-      } catch (driveErr) {
-        console.warn('Drive photo upload failed, falling back to R2:', driveErr.message);
-      }
-
-      // Fallback: upload directly to R2 NLG_MEDIA_BUCKET so queue never stalls
-      const r2Key = `drops/${item.dropId}/${item.slotKey}.jpg`;
-      const putR2 = await fetch(`${WORKER_URL}/api/r2/upload?key=${encodeURIComponent(r2Key)}`, {
+      const init = await workerFetch('/api/drive/resumable-init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dropId: item.dropId,
+          folderId: item.driveFolderId,
+          fileName: `[${item.slotKey}]_${item.dropId}.jpg`,
+          mimeType: item.blob.type || 'image/jpeg',
+          origin: window.location.origin
+        })
+      });
+      const putRes = await fetch(init.sessionUri, {
         method: 'PUT',
-        headers: { 'Content-Type': item.blob.type || 'image/jpeg', 'X-Studio-Pin': studioPin },
+        headers: { 'Content-Type': item.blob.type || 'image/jpeg' },
         body: item.blob
       });
-      if (!putR2.ok) throw new Error(`R2 fallback PUT failed (${putR2.status})`);
+      if (!putRes.ok) {
+        const errText = await putRes.text().catch(() => '');
+        throw new Error(`Drive photo upload failed (${putRes.status}): ${errText}`);
+      }
+      const uploaded = await putRes.json();
       await workerFetch('/api/drops/sync-media', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, r2Key })
+        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, driveFileId: uploaded.id })
       });
     }
 
@@ -1219,7 +1203,7 @@ bucket_name = "nlg-media"
 
 
 // --- FILE: worker/index.js ---
-import { getGoogleAccessToken } from './google.js';
+import { getGoogleAccessToken, getUserDriveAccessToken } from './google.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -1416,6 +1400,7 @@ export default {
 
       // 4. POST /api/drive/resumable-init (Direct Paid Google Drive Video/Photo Upload)
       if (url.pathname === '/api/drive/resumable-init' && request.method === 'POST') {
+        const driveToken = await getUserDriveAccessToken(env);
         const { dropId, folderId, fileName, mimeType, origin } = await request.json();
         let parentId = folderId;
         if (!parentId && dropId) {
@@ -1427,7 +1412,7 @@ export default {
               const masterId = env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
               const fRes = await fetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true', {
                 method: 'POST',
-                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                headers: { Authorization: `Bearer ${driveToken}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   name: `${drop.dropId} - ${drop.theme || drop.model || 'Batch'}`,
                   mimeType: 'application/vnd.google-apps.folder',
@@ -1455,7 +1440,7 @@ export default {
         const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${driveToken}`,
             'Content-Type': 'application/json; charset=UTF-8',
             'X-Upload-Content-Type': mimeType || 'video/mp4',
             Origin: origin
@@ -1516,11 +1501,12 @@ export default {
 
       // 6. POST /api/drops/create (Pre-Decal Batch + Drive Folder)
       if (url.pathname === '/api/drops/create' && request.method === 'POST') {
+        const driveToken = await getUserDriveAccessToken(env);
         const { theme, model, color } = await request.json();
         const parentId = env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
         const folderRes = await fetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true', {
           method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          headers: { Authorization: `Bearer ${driveToken}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name: `${theme} - ${model}`,
             mimeType: 'application/vnd.google-apps.folder',
@@ -1539,6 +1525,7 @@ export default {
 
       // 7. POST /api/admin/migrate-r2-to-drive (One-time R2 -> Google Drive migration)
       if (url.pathname === '/api/admin/migrate-r2-to-drive' && request.method === 'POST') {
+        const driveToken = await getUserDriveAccessToken(env);
         const { dropIds } = await request.json();
         const { headers, items } = await fetchDropsSheet(env, token);
         const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
@@ -1567,7 +1554,7 @@ export default {
             const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
               method: 'POST',
               headers: {
-                Authorization: `Bearer ${token}`,
+                Authorization: `Bearer ${driveToken}`,
                 'Content-Type': 'application/json; charset=UTF-8',
                 'X-Upload-Content-Type': contentType
               },
@@ -1698,6 +1685,28 @@ export async function getGoogleAccessToken(env, scopes) {
 
   const data = await res.json();
   return data.access_token;
+}
+
+export async function getUserDriveAccessToken(env) {
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GOOGLE_REFRESH_TOKEN) {
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: env.GOOGLE_CLIENT_ID,
+        client_secret: env.GOOGLE_CLIENT_SECRET,
+        refresh_token: env.GOOGLE_REFRESH_TOKEN,
+        grant_type: 'refresh_token',
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Google OAuth refresh error (${res.status}): ${errText}`);
+    }
+    const data = await res.json();
+    return data.access_token;
+  }
+  return getGoogleAccessToken(env, ['https://www.googleapis.com/auth/drive']);
 }
 
 export async function fetchDropsSheet(env) {
