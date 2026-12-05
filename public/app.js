@@ -6,7 +6,11 @@ import {
 } from './idb.js';
 
 const STUDIO_PIN_DEFAULT = '9514';
-const API_BASE = localStorage.getItem('llamacam_api_base') || '';
+const API_BASE =
+  localStorage.getItem('llamacam_api_base') ||
+  (location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+    ? ''
+    : 'https://llamacam-api.neonllamagarage.workers.dev');
 
 const LS_PIN_KEY = 'llamacam_pin';
 const LS_ACTIVE_CONTEXT = 'llamacam_active_context';
