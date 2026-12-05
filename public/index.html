@@ -1,110 +1,1060 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#020c1b" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#020c1b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>LlamaCam Studio</title>
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root { --bg: #020c1b; --panel: #0b192f; --border: #1d3557; }
+    body { background: var(--bg); color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+    .panel { background: var(--panel); border: 1px solid var(--border); }
+    .flash-fx { animation: flash 120ms ease-out; }
+    @keyframes flash { 0% { background: rgba(255,255,255,0.85); } 100% { background: transparent; } }
+    .spin { border: 3px solid #1e293b; border-top: 3px solid #22d3ee; border-radius: 50%; width: 20px; height: 20px; animation: rot 0.8s linear infinite; display: inline-block; }
+    @keyframes rot { to { transform: rotate(360deg); } }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
 </head>
-<body>
-  <!-- 4-Digit Studio PIN Gate -->
-  <section id="pinGate" class="pin-gate">
-    <div class="pin-title">LLAMACAM STUDIO</div>
-    <div class="muted">Enter 4-digit Studio PIN</div>
-    <div class="pin-dots" id="pinDots">
-      <div class="pin-dot"></div>
-      <div class="pin-dot"></div>
-      <div class="pin-dot"></div>
-      <div class="pin-dot"></div>
+<body class="min-h-screen flex flex-col pb-20">
+
+  <!-- STUDIO PIN LOCK SCREEN -->
+  <div id="pinGate" class="fixed inset-0 z-[200] bg-[#020c1b] flex flex-col items-center justify-center p-6 hidden">
+    <img src="/icon.svg" class="w-20 h-20 mb-4 rounded-2xl shadow-2xl">
+    <h1 class="text-2xl font-black text-white tracking-wider">LLAMACAM</h1>
+    <p class="text-xs text-slate-400 mt-1 mb-6">Enter 4-Digit Studio PIN</p>
+    <div id="pinDots" class="flex gap-4 mb-6">
+      <div class="w-4 h-4 rounded-full border-2 border-cyan-400"></div>
+      <div class="w-4 h-4 rounded-full border-2 border-cyan-400"></div>
+      <div class="w-4 h-4 rounded-full border-2 border-cyan-400"></div>
+      <div class="w-4 h-4 rounded-full border-2 border-cyan-400"></div>
     </div>
-    <div class="pin-error" id="pinError"></div>
-    <div class="pin-pad" id="pinPad">
-      <button class="pin-btn" data-key="1">1</button>
-      <button class="pin-btn" data-key="2">2</button>
-      <button class="pin-btn" data-key="3">3</button>
-      <button class="pin-btn" data-key="4">4</button>
-      <button class="pin-btn" data-key="5">5</button>
-      <button class="pin-btn" data-key="6">6</button>
-      <button class="pin-btn" data-key="7">7</button>
-      <button class="pin-btn" data-key="8">8</button>
-      <button class="pin-btn" data-key="9">9</button>
-      <button class="pin-btn" data-key="clear">CLR</button>
-      <button class="pin-btn" data-key="0">0</button>
-      <button class="pin-btn" data-key="back">⌫</button>
+    <p id="pinError" class="text-xs text-rose-400 font-bold h-4 mb-3"></p>
+    <div class="grid grid-cols-3 gap-3 w-full max-w-[260px]">
+      <button onclick="tapPin('1')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">1</button>
+      <button onclick="tapPin('2')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">2</button>
+      <button onclick="tapPin('3')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">3</button>
+      <button onclick="tapPin('4')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">4</button>
+      <button onclick="tapPin('5')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">5</button>
+      <button onclick="tapPin('6')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">6</button>
+      <button onclick="tapPin('7')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">7</button>
+      <button onclick="tapPin('8')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">8</button>
+      <button onclick="tapPin('9')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">9</button>
+      <div></div>
+      <button onclick="tapPin('0')" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-2xl font-black text-white active:bg-cyan-600">0</button>
+      <button onclick="clearPin()" class="h-16 rounded-2xl bg-slate-900 border border-slate-700 text-sm font-black text-slate-400 active:bg-rose-700">CLR</button>
     </div>
-  </section>
-
-  <!-- Main App Shell -->
-  <div id="appShell" class="hidden">
-    <header class="app-header">
-      <div class="brand">🦙 LlamaCam</div>
-      <div id="netStatus" class="status-pill">Checking...</div>
-    </header>
-
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="nlg">NLG Media</button>
-      <button class="tab-btn" data-tab="rapid">Rapid Intake</button>
-      <button class="tab-btn" data-tab="verify">Verification</button>
-    </nav>
-
-    <main class="main-content">
-      <!-- TAB 1: NLG Media Capture Studio -->
-      <section id="tab-nlg">
-        <div class="card">
-          <label for="dropSelect">Active Neon Llama Garage Drop</label>
-          <select id="dropSelect"></select>
-          <div id="dropHeroWrap" class="hidden" style="margin: 10px 0;">
-            <img id="dropHeroImg" alt="Drop reference" style="width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border);" />
-          </div>
-          <div id="dropMeta" class="muted"></div>
-        </div>
-
-        <div id="nlgSlotsContainer"></div>
-      </section>
-
-      <!-- TAB 2: Rapid Intake (Pike's 13) -->
-      <section id="tab-rapid" class="hidden">
-        <div class="card">
-          <h3 class="card-title">Pike's 13 Rapid Intake</h3>
-          <p class="muted">Strictly isolated from NLG. JPEGs are downscaled on-device to 1600px @ 0.82 quality and queued offline in IndexedDB.</p>
-          <label for="rapidItemId">Item / SKU / Member ID</label>
-          <input type="text" id="rapidItemId" placeholder="e.g. P13-1042" />
-          <label for="rapidNote">Note (optional)</label>
-          <input type="text" id="rapidNote" placeholder="Condition or intake note" />
-          <input type="file" id="rapidCameraInput" accept="image/*" capture="environment" class="hidden" />
-          <div class="btn-row">
-            <button id="rapidCaptureBtn" class="btn btn-pink">Capture &amp; Queue</button>
-            <button id="rapidFlushBtn" class="btn">Sync Queue</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3 class="card-title">Offline Upload Queue (<span id="queueCount">0</span>)</h3>
-          <div id="queueList" class="muted">Queue is empty.</div>
-        </div>
-      </section>
-
-      <!-- TAB 3: Verification (Phase 2 Scaffold) -->
-      <section id="tab-verify" class="hidden">
-        <div class="card">
-          <h3 class="card-title">Verification (Phase 2 Scaffold)</h3>
-          <p class="muted">Live R2 prefix inspection and drop completeness QA will live here in Phase 2.</p>
-          <div class="btn-row">
-            <button id="verifyR2Btn" class="btn btn-primary">Inspect Live R2 Prefix</button>
-          </div>
-          <pre id="verifyOutput" class="muted" style="white-space: pre-wrap; margin-top: 12px;"></pre>
-        </div>
-      </section>
-    </main>
   </div>
 
-  <!-- Hidden file inputs for NLG Media -->
-  <input type="file" id="nlgPhotoInput" accept="image/*" capture="environment" class="hidden" />
-  <input type="file" id="nlgVideoCamInput" accept="video/*" capture="environment" class="hidden" />
-  <input type="file" id="nlgVideoGalleryInput" accept="video/*" class="hidden" />
+  <!-- TOP STATUS BAR -->
+  <header class="sticky top-0 z-40 bg-[#020c1b]/95 backdrop-blur border-b border-slate-800 px-4 py-2.5 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="text-lg">🦙</span>
+      <span class="font-black text-sm tracking-wider text-white">LLAMACAM</span>
+      <span class="text-[10px] font-mono text-slate-500">v1.0.0</span>
+    </div>
+    <div id="syncPill" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5">
+      <span>✔</span> <span>Synced</span>
+    </div>
+  </header>
 
-  <script type="module" src="/app.js"></script>
+  <!-- =========================================================
+       TAB 1: NEON LLAMA GARAGE MEDIA STUDIO
+       ========================================================= -->
+  <main id="tab-nlg" class="flex-1 p-3 space-y-3 max-w-xl mx-auto w-full">
+
+    <!-- BATCH TILE FEED -->
+    <div id="nlgFeedView" class="space-y-3">
+      <div class="flex gap-2">
+        <input id="nlgSearch" type="search" oninput="renderNlgTiles()" placeholder="Search batch, car, or theme..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-cyan-400">
+        <button onclick="loadNlgDrops()" class="px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-cyan-400 font-bold text-sm active:scale-95">↻</button>
+      </div>
+
+      <div id="nlgTileList" class="space-y-2.5">
+        <div class="text-center py-12 text-slate-400 text-sm"><div class="spin mb-2"></div><div>Loading Neon Llama batches...</div></div>
+      </div>
+
+      <!-- ADD NEW / PRE-DECAL CARD -->
+      <button onclick="openAddNewModal()" class="w-full p-4 rounded-2xl border-2 border-dashed border-cyan-500/50 bg-cyan-950/20 text-cyan-300 font-black text-sm flex items-center justify-center gap-2 active:scale-98">
+        <span>➕</span> <span>ADD NEW BATCH (PRE-DECAL SHOTS)</span>
+      </button>
+    </div>
+
+    <!-- GUIDED SHOT-BY-SHOT STUDIO -->
+    <div id="nlgStudioView" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <button onclick="exitNlgStudio()" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">← Back</button>
+        <div class="text-center min-w-0 px-2">
+          <div id="studioBatchTitle" class="text-xs font-black text-white truncate">---</div>
+          <div id="studioBatchSub" class="text-[10px] text-cyan-400 font-bold">---</div>
+        </div>
+        <button onclick="openAllShotsModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-cyan-500/50 text-xs font-bold text-cyan-300">All Shots</button>
+      </div>
+
+      <!-- SHOT INSTRUCTION CARD -->
+      <div class="panel rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="shotStepBadge" class="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-cyan-600 text-white">Photo 1 of 5</span>
+          <span id="shotTypeBadge" class="text-[11px] font-bold text-fuchsia-300">📷 Photo</span>
+        </div>
+        <h2 id="shotTitle" class="text-lg font-black text-white leading-tight">---</h2>
+        <div class="flex gap-3 items-start">
+          <img id="shotRefImg" src="" class="hidden w-20 h-20 rounded-xl object-cover border border-slate-700 bg-black shrink-0">
+          <ul id="shotTips" class="text-xs text-slate-300 space-y-1 list-disc pl-4"></ul>
+        </div>
+      </div>
+
+      <!-- CAMERA / VIDEO CAPTURE DECK -->
+      <div id="nlgPhotoDeck" class="space-y-3">
+        <div class="relative w-full aspect-[4/5] max-h-[48vh] bg-black rounded-2xl overflow-hidden border-2 border-slate-700 flex items-center justify-center">
+          <video id="nlgVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <div id="nlgFlash" class="absolute inset-0 pointer-events-none"></div>
+          <button onclick="snapNlgPhoto()" class="absolute bottom-3 w-20 h-20 rounded-full bg-cyan-500 border-4 border-white shadow-2xl flex items-center justify-center active:scale-90">
+            <span class="text-2xl">📸</span>
+          </button>
+        </div>
+        <button onclick="triggerNativeNlgPhoto()" class="w-full py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">
+          Or Use Pixel Camera / Gallery
+        </button>
+      </div>
+
+      <div id="nlgVideoDeck" class="hidden panel rounded-2xl p-5 text-center space-y-3">
+        <div class="text-4xl">🎬</div>
+        <p class="text-xs text-slate-300">Record in vertical 9:16 using your Pixel's native camera for full quality. Pause 2 seconds at the start & end.</p>
+        <button onclick="triggerNativeNlgVideo()" class="w-full py-4 rounded-2xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-black text-sm shadow-xl active:scale-95">
+          🎥 RECORD VERTICAL VIDEO
+        </button>
+        <button onclick="triggerGalleryNlgVideo()" class="w-full py-3 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">
+          📁 Pick Existing Video from Gallery
+        </button>
+      </div>
+
+      <!-- SKIP CONTROLS -->
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button onclick="skipSlotForNow()" class="py-3 rounded-xl bg-slate-900 border border-slate-700 text-xs font-black text-amber-300 active:scale-95">
+          ⏭ Skip for Now
+        </button>
+        <button onclick="skipSlotForever()" class="py-3 rounded-xl bg-rose-950/60 border border-rose-700/70 text-xs font-black text-rose-300 active:scale-95">
+          🚫 Skip Forever
+        </button>
+      </div>
+    </div>
+
+    <!-- HIDDEN NATIVE INPUTS -->
+    <input id="nativeNlgPhotoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleNativeNlgFile(event, 'photo')">
+    <input id="nativeNlgVideoInput" type="file" accept="video/*" capture="environment" class="hidden" onchange="handleNativeNlgFile(event, 'video')">
+    <input id="galleryNlgVideoInput" type="file" accept="video/*" class="hidden" onchange="handleNativeNlgFile(event, 'video')">
+    <canvas id="workCanvas" class="hidden"></canvas>
+  </main>
+
+  <!-- =========================================================
+       TAB 2: PIKE'S 13 RAPID INTAKE (FIREWALLED)
+       ========================================================= -->
+  <main id="tab-intake" class="hidden flex-1 p-3 space-y-3 max-w-xl mx-auto w-full">
+    <div class="relative w-full h-[40vh] max-h-[380px] bg-black rounded-2xl overflow-hidden border-2 border-slate-700 flex items-center justify-center">
+      <video id="intakeVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+      <div id="intakeFlash" class="absolute inset-0 pointer-events-none"></div>
+      <div class="absolute top-2.5 left-2.5 bg-slate-950/90 px-3 py-1 rounded-full border border-slate-700 text-xs font-bold text-white">
+        Shots: <span id="intakeShotCount" class="text-emerald-400 font-black">0</span> / 12
+      </div>
+      <button onclick="snapIntakePhoto()" class="absolute bottom-3 w-20 h-20 rounded-full bg-emerald-500 border-4 border-white shadow-2xl flex items-center justify-center active:scale-90">
+        <span class="text-2xl">📸</span>
+      </button>
+    </div>
+
+    <div class="panel rounded-2xl p-3.5 space-y-3">
+      <!-- TYPE + BIN + QTY -->
+      <div class="grid grid-cols-12 gap-2">
+        <div class="col-span-5">
+          <label class="block text-[10px] font-black text-emerald-400 uppercase mb-1">Category</label>
+          <select id="intakeType" onchange="toggleSizeRow()" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white font-bold text-xs outline-none">
+            <option value="Diecast" selected>🚗 Diecast</option>
+            <option value="Clothing">👕 Clothing / Costume</option>
+            <option value="Other">📦 Other</option>
+          </select>
+        </div>
+        <div class="col-span-4">
+          <label class="block text-[10px] font-black text-cyan-400 uppercase mb-1">Bin</label>
+          <input id="intakeBin" type="text" placeholder="O-H3" oninput="this.value=this.value.toUpperCase()" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-emerald-400 font-mono font-black text-xs uppercase outline-none">
+        </div>
+        <div class="col-span-3">
+          <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">Qty</label>
+          <button id="intakeQtyBtn" onclick="openQtyModal()" class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-emerald-400 font-mono font-black text-xs">1</button>
+          <input id="intakeQty" type="hidden" value="1">
+        </div>
+      </div>
+
+      <!-- RECENT BIN CHIPS -->
+      <div id="recentBinChips" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+
+      <!-- QUICK SIZE PILLS (ONLY FOR CLOTHING / COSTUME) -->
+      <div id="intakeSizeRow" class="hidden space-y-1.5">
+        <label class="block text-[10px] font-black text-amber-400 uppercase">Size (Clothing / Costume)</label>
+        <div id="sizePills" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+      </div>
+
+      <!-- THUMBNAIL STRIP -->
+      <div id="intakeStrip" class="bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center gap-2 overflow-x-auto min-h-[64px]">
+        <span class="text-xs text-slate-500 px-2">Tap shutter above to snap item photos.</span>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="clearIntakeTray()" class="px-4 py-3.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-slate-300">Clear</button>
+        <button id="btnStageIntake" onclick="stageIntakeItem()" class="flex-1 py-3.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-sm font-black text-white shadow-lg active:scale-95">
+          🚀 STAGE FOR EBAY LISTER
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       TAB 3: VERIFICATION (PHASE 2 PLACEHOLDER)
+       ========================================================= -->
+  <main id="tab-verify" class="hidden flex-1 p-6 flex flex-col items-center justify-center text-center max-w-md mx-auto">
+    <div class="text-5xl mb-3">✅</div>
+    <h2 class="text-xl font-black text-white">Reel Verification</h2>
+    <p class="text-sm text-slate-400 mt-2">Phase 2: Rendered 9:16 vertical Reels will appear here for one-tap approval before posting to socials.</p>
+  </main>
+
+  <!-- BOTTOM 3-TAB NAVIGATION -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-[#020c1b]/95 backdrop-blur border-t border-slate-800 grid grid-cols-3 h-16">
+    <button id="nav-nlg" onclick="switchTab('nlg')" class="flex flex-col items-center justify-center gap-0.5 text-cyan-400 font-black text-[11px]">
+      <span class="text-xl">🦙</span><span>NLG Media</span>
+    </button>
+    <button id="nav-intake" onclick="switchTab('intake')" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 font-bold text-[11px]">
+      <span class="text-xl">📸</span><span>Rapid Intake</span>
+    </button>
+    <button id="nav-verify" onclick="switchTab('verify')" class="flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold text-[11px]">
+      <span class="text-xl">✅</span><span>Verification</span>
+    </button>
+  </nav>
+
+  <!-- KEEP / RETAKE PREVIEW MODAL -->
+  <div id="previewModal" class="hidden fixed inset-0 z-[150] bg-black/95 flex flex-col p-4">
+    <div class="text-center text-xs font-black text-cyan-400 uppercase mb-2" id="previewTitle">Check Your Shot</div>
+    <div class="flex-1 flex items-center justify-center overflow-hidden rounded-2xl bg-slate-950 border border-slate-800">
+      <img id="previewImg" class="hidden max-w-full max-h-full object-contain">
+      <video id="previewVid" controls playsinline class="hidden max-w-full max-h-full"></video>
+    </div>
+    <div class="grid grid-cols-2 gap-3 pt-4">
+      <button onclick="retakePending()" class="py-4 rounded-2xl bg-slate-800 text-white font-black text-sm active:scale-95">🔄 Retake</button>
+      <button onclick="keepPending()" class="py-4 rounded-2xl bg-emerald-600 text-white font-black text-sm active:scale-95">✅ Use This (Next)</button>
+    </div>
+  </div>
+
+  <!-- ALL SHOTS MODAL -->
+  <div id="allShotsModal" class="hidden fixed inset-0 z-[120] bg-black/85 flex items-end sm:items-center justify-center p-3">
+    <div class="panel w-full max-w-lg max-h-[82vh] rounded-2xl p-4 flex flex-col space-y-3">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+        <h3 class="text-sm font-black text-white">All Batch Shots</h3>
+        <button onclick="closeAllShotsModal()" class="text-xs font-bold text-slate-400 px-2 py-1">✕ Close</button>
+      </div>
+      <div id="allShotsList" class="overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- ADD NEW BATCH MODAL -->
+  <div id="addNewModal" class="hidden fixed inset-0 z-[120] bg-black/85 flex items-center justify-center p-4">
+    <div class="panel w-full max-w-sm rounded-2xl p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="text-sm font-black text-cyan-400 uppercase">New Pre-Decal Batch</h3>
+        <button onclick="closeAddNewModal()" class="text-slate-400 text-xs font-bold">✕</button>
+      </div>
+      <input id="newTheme" type="text" placeholder="Theme (e.g. Stained Glass)" class="w-full p-3 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white outline-none">
+      <input id="newModel" type="text" placeholder="Car Model (e.g. 83 Silverado)" class="w-full p-3 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white outline-none">
+      <input id="newColor" type="text" placeholder="Base Color (optional)" class="w-full p-3 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white outline-none">
+      <button id="btnCreateBatch" onclick="createPreDecalBatch()" class="w-full py-3.5 rounded-xl bg-cyan-600 text-white font-black text-sm">
+        Create & Snap 2 Casting Shots
+      </button>
+    </div>
+  </div>
+
+  <!-- QTY PICKER MODAL -->
+  <div id="qtyModal" class="hidden fixed inset-0 z-[120] bg-black/85 flex items-center justify-center p-4">
+    <div class="panel w-full max-w-xs rounded-2xl p-4 space-y-3">
+      <div class="flex justify-between items-center">
+        <span class="text-xs font-black text-emerald-400 uppercase">Select Quantity</span>
+        <button onclick="closeQtyModal()" class="text-slate-400 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="setQty(1)" class="p-3 rounded-xl bg-slate-900 font-black text-white">1</button>
+        <button onclick="setQty(2)" class="p-3 rounded-xl bg-slate-900 font-black text-white">2</button>
+        <button onclick="setQty(3)" class="p-3 rounded-xl bg-slate-900 font-black text-white">3</button>
+        <button onclick="setQty(4)" class="p-3 rounded-xl bg-slate-900 font-black text-white">4</button>
+        <button onclick="setQty(5)" class="p-3 rounded-xl bg-slate-900 font-black text-white">5</button>
+        <button onclick="setQty(6)" class="p-3 rounded-xl bg-slate-900 font-black text-white">6</button>
+        <button onclick="setQty(7)" class="p-3 rounded-xl bg-slate-900 font-black text-white">7</button>
+        <button onclick="setQty(8)" class="p-3 rounded-xl bg-slate-900 font-black text-white">8</button>
+        <button onclick="setQty(9)" class="p-3 rounded-xl bg-slate-900 font-black text-white">9</button>
+        <button onclick="setQty(10)" class="col-span-3 p-3 rounded-xl bg-slate-900 font-black text-white">10</button>
+      </div>
+      <div class="flex gap-2">
+        <input id="customQtyInput" type="number" min="1" placeholder="Custom" class="flex-1 p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white">
+        <button onclick="setQty(parseInt(document.getElementById('customQtyInput').value,10)||1)" class="px-4 py-2.5 bg-emerald-600 rounded-xl text-xs font-black text-white">Set</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WORKER_URL = 'https://llamacam-api.neonllamagarage.workers.dev';
+    const PIKES13_GAS_URL = 'https://script.google.com/macros/s/AKfycbxuU4w0O60decgu8G49UyMDwDS8JMebEMSlvVE67IrZ2OMdcbC0FFQtocKAdwVR0rSmNw/exec';
+
+    let studioPin = localStorage.getItem('llamacam_pin') || '';
+    let pinEntry = '';
+    let activeTab = 'nlg';
+    let wakeLock = null;
+    let liveStream = null;
+
+    let drops = [];
+    let currentDrop = null;
+    let sessionQueue = [];
+    let currentSlot = null;
+    let pendingCapture = null;
+
+    let intakeShots = [];
+    let selectedSize = '';
+    const SIZES = ['One Size', 'Toddler', 'Small', 'Medium', 'Large', 'X-Large'];
+
+    // =========================================================
+    // INDEXEDDB PERSISTENT UPLOAD QUEUE
+    // =========================================================
+    let idb = null;
+    let isFlushingQueue = false;
+
+    function openQueueDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('LlamaCamQueue', 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('uploads')) {
+            db.createObjectStore('uploads', { keyPath: 'id', autoIncrement: true });
+          }
+        };
+        req.onsuccess = () => { idb = req.result; resolve(idb); };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function enqueueUpload(record) {
+      if (!idb) await openQueueDB();
+      await new Promise((resolve, reject) => {
+        const tx = idb.transaction('uploads', 'readwrite');
+        tx.objectStore('uploads').add(record);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      flushUploadQueue();
+    }
+
+    async function getQueuedUploads() {
+      if (!idb) await openQueueDB();
+      return new Promise((resolve) => {
+        const tx = idb.transaction('uploads', 'readonly');
+        const req = tx.objectStore('uploads').getAll();
+        req.onsuccess = () => resolve(req.result || []);
+      });
+    }
+
+    async function deleteQueuedUpload(id) {
+      if (!idb) await openQueueDB();
+      return new Promise((resolve) => {
+        const tx = idb.transaction('uploads', 'readwrite');
+        tx.objectStore('uploads').delete(id);
+        tx.oncomplete = resolve;
+      });
+    }
+
+    function updateSyncPill(count, errorMsg) {
+      const pill = document.getElementById('syncPill');
+      if (errorMsg) {
+        pill.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-950 border border-rose-700 text-rose-300 flex items-center gap-1.5';
+        pill.innerHTML = `<span>⚠</span> <span>Retry (${count})</span>`;
+      } else if (count > 0) {
+        pill.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-950 border border-amber-700 text-amber-300 flex items-center gap-1.5';
+        pill.innerHTML = `<span>⚡</span> <span>Syncing ${count}...</span>`;
+      } else {
+        pill.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5';
+        pill.innerHTML = `<span>✔</span> <span>Synced</span>`;
+      }
+    }
+
+    async function flushUploadQueue() {
+      if (isFlushingQueue) return;
+      const items = await getQueuedUploads();
+      updateSyncPill(items.length);
+      if (items.length === 0) return;
+
+      isFlushingQueue = true;
+      for (const item of items) {
+        try {
+          if (item.kind === 'nlg_photo') {
+            await uploadNlgPhotoToR2(item);
+          } else if (item.kind === 'nlg_video') {
+            await uploadNlgVideoToDrive(item);
+          } else if (item.kind === 'pikes_intake') {
+            await uploadPikesIntake(item);
+          }
+          await deleteQueuedUpload(item.id);
+        } catch (err) {
+          console.error('Upload failed, will retry:', err);
+          const rem = await getQueuedUploads();
+          updateSyncPill(rem.length, err.message);
+          isFlushingQueue = false;
+          return;
+        }
+        const rem = await getQueuedUploads();
+        updateSyncPill(rem.length);
+      }
+      isFlushingQueue = false;
+    }
+
+    async function workerFetch(path, opts = {}) {
+      const headers = Object.assign({ 'X-Studio-Pin': studioPin }, opts.headers || {});
+      const res = await fetch(`${WORKER_URL}${path}`, Object.assign({}, opts, { headers }));
+      if (res.status === 401) {
+        localStorage.removeItem('llamacam_pin');
+        studioPin = '';
+        showPinGate('PIN expired or invalid');
+        throw new Error('Unauthorized');
+      }
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function uploadNlgPhotoToR2(item) {
+      const sign = await workerFetch('/api/r2/presign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, contentType: item.blob.type || 'image/jpeg' })
+      });
+      const putRes = await fetch(sign.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': item.blob.type || 'image/jpeg', 'X-Studio-Pin': studioPin },
+        body: item.blob
+      });
+      if (!putRes.ok) throw new Error('R2 PUT failed');
+      await workerFetch('/api/drops/sync-media', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dropId: item.dropId })
+      });
+    }
+
+    async function uploadNlgVideoToDrive(item) {
+      const init = await workerFetch('/api/drive/resumable-init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dropId: item.dropId,
+          folderId: item.driveFolderId,
+          fileName: item.fileName,
+          mimeType: item.blob.type || 'video/mp4',
+          origin: window.location.origin
+        })
+      });
+      const putRes = await fetch(init.sessionUri, {
+        method: 'PUT',
+        headers: { 'Content-Type': item.blob.type || 'video/mp4' },
+        body: item.blob
+      });
+      if (!putRes.ok) throw new Error('Drive resumable upload failed');
+      await workerFetch('/api/drops/mark-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey })
+      });
+    }
+
+    async function uploadPikesIntake(item) {
+      const res = await fetch(PIKES13_GAS_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'stageIntake', payload: item.payload })
+      });
+      const text = await res.text();
+      let parsed;
+      try { parsed = JSON.parse(text); } catch { throw new Error('GAS returned HTML error'); }
+      if (!parsed || parsed.success !== true) throw new Error(parsed?.error || 'GAS intake failed');
+    }
+
+    // =========================================================
+    // CANONICAL SLOT ENGINE (MODE-AWARE + SMART LOOSE GATING)
+    // =========================================================
+    function buildSlotsForDrop(drop) {
+      const mode = String(drop.mode || 'Full Custom').toLowerCase();
+      const hasChase = Number(drop.plannedChase || 0) > 0;
+      const isMulti = Number(drop.plannedTotal || 1) > 1;
+      const looseReg = Math.max(0, Number(drop.fleetAssembled || 0) - Number(drop.fleetPackaged || 0));
+      const looseChase = Math.max(0, Number(drop.chaseAssembled || 0) - Number(drop.chasePackaged || 0));
+      const allPackaged = Number(drop.fleetPackaged || 0) >= Number(drop.plannedTotal || 1) && Number(drop.plannedTotal || 0) > 0;
+
+      if (drop.status === 'Idea' || mode.includes('pre-decal')) {
+        return [
+          { key: 'PRE_DECAL_TOP', label: 'Top-Down Casting Shot', kind: 'photo', tips: ['Straight 90° overhead', 'Car horizontal on clean mat', 'No shadows over roof'] },
+          { key: 'PRE_DECAL_SIDE', label: 'Straight-On Side Shot', kind: 'photo', tips: ['Eye-level flat side profile', 'Wheels level on surface', 'Fill the frame cleanly'] }
+        ];
+      }
+
+      if (mode.includes('package only')) {
+        return [
+          { key: 'IMG_CARD_F', label: 'Card Front (Unsealed)', kind: 'photo', tips: ['Head-on vertical card', 'Even lighting, no glare'] },
+          { key: 'IMG_CARD_R', label: 'Card Rear (Unsealed)', kind: 'photo', tips: ['Head-on vertical rear', 'Sharp text and art'] },
+          { key: 'IMG_PKG_F', label: 'Packaged Front', kind: 'photo', tips: ['Car sealed in blister', 'Upright on turntable, zero glare'] },
+          { key: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', kind: 'photo', tips: ['3/4 angled blister profile', 'Show depth of bubble'] },
+          { key: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', kind: 'photo', tips: ['Opposite side 3/4 angle', 'Clean focus on car inside'] },
+          { key: 'IMG_CTX_1', label: 'Context Shot 1', kind: 'photo', tips: ['Lifestyle / Brick Shop box or display', 'Bright, inviting framing'] },
+          { key: 'IMG_CTX_2', label: 'Context Shot 2', kind: 'photo', tips: ['Secondary display angle', 'Highlight scale & packaging'] },
+          { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Packaged)', kind: 'video', tips: ['Vertical 9:16', 'Full 360° spin on turntable', '2s pause at start & end'] },
+          { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card (Packaged)', kind: 'video', tips: ['Vertical 9:16', 'Slow macro glide across art & car', '2s pause at start & end'] }
+        ];
+      }
+
+      const slots = [
+        { key: 'IMG_LOOSE', label: 'Loose Car (Regular)', kind: 'photo', state: 'loose_reg', tips: ['Black turntable', 'Facing front-right 3/4 angle', 'Deflect windshield glare'] },
+        { key: 'IMG_CHASE_L', label: 'Loose Car (Chase)', kind: 'photo', state: 'loose_chase', reqChase: true, tips: ['Black turntable', 'Match Regular 3/4 angle', 'Highlight chase paint/wheels'] },
+        { key: 'IMG_DCL_CU', label: 'Decal Close-Up', kind: 'photo', state: 'loose_reg', tips: ['Macro shot (preferred loose)', 'Pin-sharp livery edges', 'Zero glare on decals'] },
+        { key: 'IMG_TOP', label: 'Roof / Top-Down View', kind: 'photo', state: 'loose_reg', tips: ['90° overhead bird’s-eye', 'Car horizontal on turntable', 'Full hood, roof & trunk'] },
+        { key: 'IMG_PKG_F', label: 'Package Front (Regular)', kind: 'photo', state: 'pkg', tips: ['Upright on black turntable', 'Head-on vertical card', 'Zero glare across blister'] },
+        { key: 'IMG_CHASE_P', label: 'Package Front (Chase)', kind: 'photo', state: 'pkg_chase', reqChase: true, tips: ['Upright on black turntable', 'Chase badge & car visible', 'Deflect glare off bubble'] },
+        { key: 'IMG_PKG_R', label: 'Package Rear (Regular)', kind: 'photo', state: 'pkg', tips: ['Head-on vertical cardback', 'Sharp rear text & graphics'] },
+        { key: 'IMG_SET_P', label: 'Set Shot (Reg + Chase)', kind: 'photo', state: 'pkg_chase', reqChase: true, tips: ['Regular & Chase side-by-side', 'Aligned tops, slight toe-in'] },
+        { key: 'IMG_GROUP', label: 'Group Shot (All Together)', kind: 'photo', state: 'any', reqGroup: true, tips: ['Full batch together (loose or packaged)', 'Crisp focus across the run'] },
+        { key: 'IMG_PKG_WHT', label: 'Package Front — White BG', kind: 'photo', state: 'pkg', tips: ['White backdrop / lightbox', 'Head-on vertical card', 'Clean edges for store'] },
+
+        { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card', kind: 'video', state: 'pkg', tips: ['Vertical 9:16', 'Slow macro pan across card & blister edge', 'Keep full car hidden'] },
+        { key: 'RAW_VID_CAR_CU', label: 'Video: Close-Up Car (Reg)', kind: 'video', state: 'loose_reg', tips: ['Vertical 9:16', 'Slow macro glide on wheel lip or body line', 'Do not reveal full car'] },
+        {
+          key: 'RAW_VID_CHASE_CAR_CU',
+          label: hasChase ? 'Video: Close-Up Car (Chase)' : 'Video: Close-Up Roof / Top Pan',
+          kind: 'video',
+          state: hasChase ? 'loose_chase' : 'loose_reg',
+          tips: hasChase
+            ? ['Vertical 9:16', 'Slow macro glide on Chase wheels/livery', 'Moody lighting']
+            : ['Vertical 9:16', 'Slow macro glide across roof & hood livery', 'Moody raking light']
+        },
+        { key: 'RAW_VID_CAR_FULL', label: 'Video: Full Car (Loose 360°)', kind: 'video', state: 'loose_reg', tips: ['Vertical 9:16 on tripod', 'Full 360° turntable spin', '2s pause at start & end'] },
+        { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Reg 360°)', kind: 'video', state: 'pkg', tips: ['Vertical 9:16 on tripod', 'Full 360° spin showing front & back', '2s pause at start & end'] },
+        {
+          key: 'RAW_VID_CHASE_CARD_FULL',
+          label: hasChase ? 'Video: Full Card (Chase 360°)' : 'Video: Close-Up Car in Package',
+          kind: 'video',
+          state: hasChase ? 'pkg_chase' : 'pkg',
+          tips: hasChase
+            ? ['Vertical 9:16 on tripod', 'Sealed Chase card full 360° spin', '2s pause at start & end']
+            : ['Vertical 9:16 on tripod', 'Eye-level tight framing on car inside blister', 'Full 360° spin']
+        }
+      ];
+
+      return slots
+        .filter((s) => (!s.reqChase || hasChase) && (!s.reqGroup || isMulti))
+        .map((s) => {
+          let deferred = false;
+          if (s.state === 'loose_reg' && (looseReg <= 0 || allPackaged)) deferred = true;
+          if (s.state === 'loose_chase' && (looseChase <= 0 || allPackaged)) deferred = true;
+          return Object.assign({}, s, { deferred });
+        });
+    }
+
+    function getDropStats(drop) {
+      const done = new Set(drop.completedTags || []);
+      const skipped = new Set(drop.skippedTags || []);
+      const allSlots = buildSlotsForDrop(drop);
+      const actionable = allSlots.filter((s) => !s.deferred && !done.has(s.key) && !skipped.has(s.key));
+      const completedCount = allSlots.filter((s) => done.has(s.key) || skipped.has(s.key)).length;
+      return { allSlots, actionable, completedCount, total: allSlots.length };
+    }
+
+    // =========================================================
+    // NLG FEED & GUIDED STUDIO
+    // =========================================================
+    async function loadNlgDrops() {
+      const list = document.getElementById('nlgTileList');
+      list.innerHTML = '<div class="text-center py-12 text-slate-400 text-sm"><div class="spin mb-2"></div><div>Syncing batches...</div></div>';
+      try {
+        const res = await workerFetch('/api/drops');
+        drops = res.drops || [];
+        renderNlgTiles();
+
+        const savedDropId = localStorage.getItem('llamacam_active_drop');
+        const savedSlotKey = localStorage.getItem('llamacam_active_slot');
+        if (savedDropId) {
+          const found = drops.find((d) => d.dropId === savedDropId);
+          if (found) openNlgStudio(found.dropId, savedSlotKey);
+        }
+      } catch (err) {
+        list.innerHTML = `<div class="panel p-4 rounded-2xl text-center text-rose-400 text-xs">Failed to load batches: ${err.message}</div>`;
+      }
+    }
+
+    function renderNlgTiles() {
+      const q = (document.getElementById('nlgSearch').value || '').trim().toLowerCase();
+      const list = document.getElementById('nlgTileList');
+
+      const filtered = drops
+        .filter((d) => {
+          const hay = `${d.dropId} ${d.theme} ${d.model} ${d.mode}`.toLowerCase();
+          return !q || hay.includes(q);
+        })
+        .map((d) => ({ drop: d, stats: getDropStats(d) }))
+        .filter((x) => x.stats.actionable.length > 0 || q);
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="panel p-8 rounded-2xl text-center text-emerald-400 font-bold text-sm">🎉 All active batches are caught up!</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(({ drop, stats }) => {
+        const pct = Math.round((stats.completedCount / Math.max(1, stats.total)) * 100);
+        const picsLeft = stats.actionable.filter((s) => s.kind === 'photo').length;
+        const vidsLeft = stats.actionable.filter((s) => s.kind === 'video').length;
+        return `
+          <button onclick="openNlgStudio('${drop.dropId}')" class="w-full text-left panel p-3.5 rounded-2xl flex items-center gap-3 active:scale-[0.98] transition">
+            <img src="${drop.heroUrl || '/icon.svg'}" class="w-16 h-16 rounded-xl object-cover bg-slate-950 border border-slate-700 shrink-0">
+            <div class="flex-1 min-w-0 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">${drop.dropId} • ${drop.mode || 'Full Custom'}</span>
+                <span class="text-[11px] font-black text-amber-300">${picsLeft}P / ${vidsLeft}V left</span>
+              </div>
+              <div class="text-sm font-black text-white truncate">${drop.theme} — ${drop.model}</div>
+              <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </button>`;
+      }).join('');
+    }
+
+    function openNlgStudio(dropId, forcedSlotKey) {
+      currentDrop = drops.find((d) => d.dropId === dropId);
+      if (!currentDrop) return;
+
+      const stats = getDropStats(currentDrop);
+      sessionQueue = [...stats.actionable];
+      if (forcedSlotKey) {
+        const match = stats.allSlots.find((s) => s.key === forcedSlotKey);
+        if (match) {
+          sessionQueue = [match, ...sessionQueue.filter((s) => s.key !== forcedSlotKey)];
+        }
+      }
+
+      document.getElementById('nlgFeedView').classList.add('hidden');
+      document.getElementById('nlgStudioView').classList.remove('hidden');
+      document.getElementById('studioBatchTitle').innerText = `${currentDrop.dropId} • ${currentDrop.theme}`;
+      document.getElementById('studioBatchSub').innerText = currentDrop.model;
+
+      requestWakeLock();
+      loadNextSlot();
+    }
+
+    function exitNlgStudio() {
+      currentDrop = null;
+      currentSlot = null;
+      localStorage.removeItem('llamacam_active_drop');
+      localStorage.removeItem('llamacam_active_slot');
+      stopCamera();
+      document.getElementById('nlgStudioView').classList.add('hidden');
+      document.getElementById('nlgFeedView').classList.remove('hidden');
+      renderNlgTiles();
+    }
+
+    function loadNextSlot() {
+      if (!sessionQueue.length) {
+        alert('🎉 All ready shots for this batch are complete!');
+        exitNlgStudio();
+        return;
+      }
+      currentSlot = sessionQueue[0];
+      localStorage.setItem('llamacam_active_drop', currentDrop.dropId);
+      localStorage.setItem('llamacam_active_slot', currentSlot.key);
+
+      document.getElementById('shotStepBadge').innerText = `${sessionQueue.length} Remaining`;
+      document.getElementById('shotTypeBadge').innerText = currentSlot.kind === 'video' ? '🎬 Vertical Video' : '📷 Photo';
+      document.getElementById('shotTitle').innerText = currentSlot.label;
+      document.getElementById('shotTips').innerHTML = (currentSlot.tips || []).map((t) => `<li>${t}</li>`).join('');
+
+      const refImg = document.getElementById('shotRefImg');
+      if (currentDrop.referenceUrls && currentDrop.referenceUrls[currentSlot.key]) {
+        refImg.src = currentDrop.referenceUrls[currentSlot.key];
+        refImg.classList.remove('hidden');
+      } else {
+        refImg.classList.add('hidden');
+      }
+
+      if (currentSlot.kind === 'video') {
+        stopCamera();
+        document.getElementById('nlgPhotoDeck').classList.add('hidden');
+        document.getElementById('nlgVideoDeck').classList.remove('hidden');
+      } else {
+        document.getElementById('nlgVideoDeck').classList.add('hidden');
+        document.getElementById('nlgPhotoDeck').classList.remove('hidden');
+        startCamera('nlgVideo');
+      }
+    }
+
+    function skipSlotForNow() {
+      if (sessionQueue.length > 1) {
+        const skipped = sessionQueue.shift();
+        sessionQueue.push(skipped);
+      }
+      loadNextSlot();
+    }
+
+    async function skipSlotForever() {
+      if (!currentDrop || !currentSlot) return;
+      if (!confirm(`Skip "${currentSlot.label}" forever for ${currentDrop.dropId}?`)) return;
+      const slotKey = currentSlot.key;
+      currentDrop.skippedTags = [...(currentDrop.skippedTags || []), slotKey];
+      sessionQueue.shift();
+      loadNextSlot();
+      try {
+        await workerFetch('/api/drops/skip-forever', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dropId: currentDrop.dropId, slotKey })
+        });
+      } catch (e) { console.error(e); }
+    }
+
+    // =========================================================
+    // CAMERA, PREVIEW GATE & NATIVE CAPTURE
+    // =========================================================
+    async function startCamera(videoElId) {
+      stopCamera();
+      const video = document.getElementById(videoElId);
+      if (!navigator.mediaDevices?.getUserMedia) return;
+      try {
+        liveStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        video.srcObject = liveStream;
+        await video.play();
+      } catch (e) { console.warn('Camera fallback active:', e); }
+    }
+
+    function stopCamera() {
+      if (liveStream) {
+        liveStream.getTracks().forEach((t) => t.stop());
+        liveStream = null;
+      }
+    }
+
+    function flashFeedback(elId) {
+      if (navigator.vibrate) navigator.vibrate(25);
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.classList.add('flash-fx');
+      setTimeout(() => el.classList.remove('flash-fx'), 120);
+    }
+
+    function captureCanvasBlob(videoElId, maxDim = 1920, quality = 0.88) {
+      return new Promise((resolve) => {
+        const video = document.getElementById(videoElId);
+        const canvas = document.getElementById('workCanvas');
+        let w = video.videoWidth, h = video.videoHeight;
+        if (!w || !h) return resolve(null);
+        if (w > h && w > maxDim) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+        else if (h > maxDim) { w = Math.round(w * (maxDim / h)); h = maxDim; }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+        canvas.toBlob((blob) => resolve(blob), 'image/jpeg', quality);
+      });
+    }
+
+    async function snapNlgPhoto() {
+      flashFeedback('nlgFlash');
+      const blob = await captureCanvasBlob('nlgVideo', 1920, 0.88);
+      if (!blob) return triggerNativeNlgPhoto();
+      openPreviewGate(blob, 'photo');
+    }
+
+    function triggerNativeNlgPhoto() { stopCamera(); document.getElementById('nativeNlgPhotoInput').click(); }
+    function triggerNativeNlgVideo() { stopCamera(); document.getElementById('nativeNlgVideoInput').click(); }
+    function triggerGalleryNlgVideo() { stopCamera(); document.getElementById('galleryNlgVideoInput').click(); }
+
+    function handleNativeNlgFile(e, kind) {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      openPreviewGate(file, kind);
+    }
+
+    function openPreviewGate(blob, kind) {
+      pendingCapture = { blob, kind, url: URL.createObjectURL(blob) };
+      document.getElementById('previewTitle').innerText = currentSlot ? currentSlot.label : 'Check Your Shot';
+      const img = document.getElementById('previewImg');
+      const vid = document.getElementById('previewVid');
+      if (kind === 'video') {
+        img.classList.add('hidden');
+        vid.src = pendingCapture.url;
+        vid.classList.remove('hidden');
+      } else {
+        vid.classList.add('hidden');
+        img.src = pendingCapture.url;
+        img.classList.remove('hidden');
+      }
+      document.getElementById('previewModal').classList.remove('hidden');
+    }
+
+    function retakePending() {
+      if (pendingCapture?.url) URL.revokeObjectURL(pendingCapture.url);
+      pendingCapture = null;
+      document.getElementById('previewModal').classList.add('hidden');
+      if (currentSlot?.kind === 'photo') startCamera('nlgVideo');
+    }
+
+    async function keepPending() {
+      if (!pendingCapture || !currentDrop || !currentSlot) return;
+      const { blob, kind, url } = pendingCapture;
+      URL.revokeObjectURL(url);
+      pendingCapture = null;
+      document.getElementById('previewModal').classList.add('hidden');
+
+      const ext = kind === 'video' ? 'mp4' : 'jpg';
+      const safeName = `${currentSlot.key}_${currentDrop.theme}_${currentDrop.model}_${Date.now()}.${ext}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+      currentDrop.completedTags = [...(currentDrop.completedTags || []), currentSlot.key];
+      sessionQueue.shift();
+
+      enqueueUpload({
+        kind: kind === 'video' ? 'nlg_video' : 'nlg_photo',
+        dropId: currentDrop.dropId,
+        slotKey: currentSlot.key,
+        driveFolderId: currentDrop.driveFolderId,
+        fileName: safeName,
+        blob
+      });
+
+      loadNextSlot();
+    }
+
+    // =========================================================
+    // ALL SHOTS & ADD NEW BATCH MODALS
+    // =========================================================
+    function openAllShotsModal() {
+      if (!currentDrop) return;
+      const done = new Set(currentDrop.completedTags || []);
+      const skipped = new Set(currentDrop.skippedTags || []);
+      const all = buildSlotsForDrop(currentDrop);
+      document.getElementById('allShotsList').innerHTML = all.map((s) => {
+        const isDone = done.has(s.key);
+        const isSkip = skipped.has(s.key);
+        const badge = isDone ? '✔ Saved' : (isSkip ? '🚫 Skipped' : (s.deferred ? '⏳ Waiting for Loose Car' : '❌ Missing'));
+        const cls = isDone ? 'border-emerald-600/60 bg-emerald-950/30' : 'border-slate-700 bg-slate-900';
+        return `
+          <button onclick="jumpToSlot('${s.key}')" class="w-full p-3 rounded-xl border ${cls} flex items-center justify-between text-left">
+            <div>
+              <div class="text-xs font-black text-white">${s.label}</div>
+              <div class="text-[10px] text-slate-400">${s.kind === 'video' ? 'Video' : 'Photo'}</div>
+            </div>
+            <span class="text-[11px] font-bold">${badge}</span>
+          </button>`;
+      }).join('');
+      document.getElementById('allShotsModal').classList.remove('hidden');
+    }
+
+    function closeAllShotsModal() { document.getElementById('allShotsModal').classList.add('hidden'); }
+    function jumpToSlot(slotKey) {
+      closeAllShotsModal();
+      openNlgStudio(currentDrop.dropId, slotKey);
+    }
+
+    function openAddNewModal() { document.getElementById('addNewModal').classList.remove('hidden'); }
+    function closeAddNewModal() { document.getElementById('addNewModal').classList.add('hidden'); }
+
+    async function createPreDecalBatch() {
+      const theme = document.getElementById('newTheme').value.trim();
+      const model = document.getElementById('newModel').value.trim();
+      const color = document.getElementById('newColor').value.trim();
+      if (!theme || !model) return alert('Enter Theme and Car Model.');
+      const btn = document.getElementById('btnCreateBatch');
+      btn.disabled = true; btn.innerText = 'Creating...';
+      try {
+        const res = await workerFetch('/api/drops/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ theme, model, color })
+        });
+        drops.push(res.drop);
+        closeAddNewModal();
+        openNlgStudio(res.drop.dropId);
+      } catch (err) { alert(err.message); }
+      btn.disabled = false; btn.innerText = 'Create & Snap 2 Casting Shots';
+    }
+
+    // =========================================================
+    // TAB 2: PIKE'S 13 RAPID INTAKE
+    // =========================================================
+    function initIntakeControls() {
+      const bins = JSON.parse(localStorage.getItem('pikes_recent_bins') || '["O-H3","HC16"]');
+      document.getElementById('intakeBin').value = bins[0] || 'O-H3';
+      renderBinChips(bins);
+      document.getElementById('sizePills').innerHTML = SIZES.map((sz) =>
+        `<button onclick="selectSize('${sz}')" id="sz-${sz}" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300 shrink-0">${sz}</button>`
+      ).join('');
+    }
+
+    function renderBinChips(bins) {
+      document.getElementById('recentBinChips').innerHTML = bins.slice(0, 5).map((b) =>
+        `<button onclick="document.getElementById('intakeBin').value='${b}'" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono font-bold text-cyan-300 shrink-0">${b}</button>`
+      ).join('');
+    }
+
+    function toggleSizeRow() {
+      const isCloth = document.getElementById('intakeType').value === 'Clothing';
+      document.getElementById('intakeSizeRow').classList.toggle('hidden', !isCloth);
+      if (!isCloth) selectedSize = '';
+    }
+
+    function selectSize(sz) {
+      selectedSize = sz;
+      SIZES.forEach((s) => {
+        const el = document.getElementById(`sz-${s}`);
+        if (el) el.className = s === sz
+          ? 'px-3 py-1.5 rounded-lg bg-amber-600 border border-amber-400 text-xs font-black text-white shrink-0'
+          : 'px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300 shrink-0';
+      });
+    }
+
+    function openQtyModal() { document.getElementById('qtyModal').classList.remove('hidden'); }
+    function closeQtyModal() { document.getElementById('qtyModal').classList.add('hidden'); }
+    function setQty(n) {
+      document.getElementById('intakeQty').value = n;
+      document.getElementById('intakeQtyBtn').innerText = n;
+      closeQtyModal();
+    }
+
+    async function snapIntakePhoto() {
+      if (intakeShots.length >= 12) return alert('Max 12 shots per item.');
+      flashFeedback('intakeFlash');
+      const blob = await captureCanvasBlob('intakeVideo', 1600, 0.82);
+      if (!blob) return;
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        intakeShots.push(reader.result);
+        renderIntakeStrip();
+      };
+      reader.readAsDataURL(blob);
+    }
+
+    function renderIntakeStrip() {
+      document.getElementById('intakeShotCount').innerText = intakeShots.length;
+      const strip = document.getElementById('intakeStrip');
+      if (!intakeShots.length) {
+        strip.innerHTML = '<span class="text-xs text-slate-500 px-2">Tap shutter above to snap item photos.</span>';
+        return;
+      }
+      strip.innerHTML = intakeShots.map((b64, i) => `
+        <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-700 shrink-0">
+          <img src="${b64}" class="w-full h-full object-cover">
+          <button onclick="intakeShots.splice(${i},1);renderIntakeStrip()" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] w-4 h-4 font-black">✕</button>
+        </div>`).join('');
+    }
+
+    function clearIntakeTray() { intakeShots = []; renderIntakeStrip(); }
+
+    async function stageIntakeItem() {
+      if (!intakeShots.length) return alert('Snap at least one photo.');
+      const bin = document.getElementById('intakeBin').value.trim().toUpperCase();
+      if (!bin) return alert('Enter Bin code.');
+
+      const bins = [bin, ...JSON.parse(localStorage.getItem('pikes_recent_bins') || '[]').filter((b) => b !== bin)].slice(0, 5);
+      localStorage.setItem('pikes_recent_bins', JSON.stringify(bins));
+      renderBinChips(bins);
+
+      const payload = {
+        bin,
+        itemType: document.getElementById('intakeType').value,
+        size: selectedSize,
+        qty: parseInt(document.getElementById('intakeQty').value, 10) || 1,
+        imagesBase64: [...intakeShots]
+      };
+
+      clearIntakeTray();
+      setQty(1);
+      const btn = document.getElementById('btnStageIntake');
+      btn.innerText = '✔ STAGED! READY FOR NEXT';
+      setTimeout(() => { btn.innerText = '🚀 STAGE FOR EBAY LISTER'; }, 1200);
+
+      enqueueUpload({ kind: 'pikes_intake', payload });
+    }
+
+    // =========================================================
+    // NAVIGATION, WAKE LOCK & PIN GATE
+    // =========================================================
+    function switchTab(tab) {
+      activeTab = tab;
+      ['nlg', 'intake', 'verify'].forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`nav-${t}`).className = t === tab
+          ? 'flex flex-col items-center justify-center gap-0.5 text-cyan-400 font-black text-[11px]'
+          : 'flex flex-col items-center justify-center gap-0.5 text-slate-400 font-bold text-[11px]';
+      });
+      if (tab === 'intake') { requestWakeLock(); startCamera('intakeVideo'); }
+      else if (tab === 'nlg' && currentDrop && currentSlot?.kind === 'photo') { startCamera('nlgVideo'); }
+      else { stopCamera(); }
+    }
+
+    async function requestWakeLock() {
+      try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') { requestWakeLock(); flushUploadQueue(); }
+    });
+
+    function showPinGate(msg = '') {
+      pinEntry = '';
+      document.getElementById('pinError').innerText = msg;
+      updatePinDots();
+      document.getElementById('pinGate').classList.remove('hidden');
+    }
+    function updatePinDots() {
+      const dots = document.getElementById('pinDots').children;
+      for (let i = 0; i < 4; i++) {
+        dots[i].className = i < pinEntry.length
+          ? 'w-4 h-4 rounded-full bg-cyan-400 border-2 border-cyan-400'
+          : 'w-4 h-4 rounded-full border-2 border-cyan-400';
+      }
+    }
+    async function tapPin(d) {
+      if (pinEntry.length >= 4) return;
+      pinEntry += d;
+      updatePinDots();
+      if (pinEntry.length === 4) {
+        studioPin = pinEntry;
+        try {
+          await workerFetch('/api/ping');
+          localStorage.setItem('llamacam_pin', studioPin);
+          document.getElementById('pinGate').classList.add('hidden');
+          bootApp();
+        } catch {
+          showPinGate('Incorrect PIN');
+        }
+      }
+    }
+    function clearPin() { pinEntry = ''; updatePinDots(); }
+
+    async function bootApp() {
+      if (navigator.storage?.persist) navigator.storage.persist();
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+      initIntakeControls();
+      await openQueueDB();
+      flushUploadQueue();
+      loadNlgDrops();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!studioPin) showPinGate();
+      else bootApp();
+    });
+  </script>
 </body>
 </html>

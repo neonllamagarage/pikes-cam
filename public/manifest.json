@@ -1,0 +1,18 @@
+{
+  "name": "LlamaCam Studio",
+  "short_name": "LlamaCam",
+  "description": "Neon Llama Garage Media Capture & Pike's 13 Rapid Intake",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020c1b",
+  "theme_color": "#020c1b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,27 +1,17 @@
-# AGENTS.md — LlamaCam Architecture & Rules
+# LlamaCam — Agent Rules & Handoff Protocol
 
-## 1. Strict Domain Firewall
-- **Neon Llama Garage (NLG)** and **Pike's 13** are strictly separated domains.
-  - **NLG Media** (Tab 1) handles Neon Llama Garage Drops, storefront photos, finished Reels, and raw B-roll videos (`RAW_VID_*`). It must NEVER read from or write to Pike's 13 data or endpoints.
-  - **Rapid Intake** (Tab 2) handles Pike's 13 intake exclusively. It must NEVER mix with NLG R2 buckets, NLG Drops sheets, or NLG media slots.
-  - Keep Worker routes, storage keys, and client state cleanly namespaced.
+## 1. Core Architectural Guardrails
+- **R-037 / R-049 / R-050 (Cross-Project Firewall):** Pike's 13 (`pikes1313`) and Neon Llama Garage (NLG) are strictly firewalled entities. Pike's 13 Rapid Intake (`Tab 2`) communicates ONLY via JSON `POST` to the legacy Pike's 13 GAS endpoint (`stageIntake`) and NEVER touches NLG databases, Drive folders, or R2 buckets.
+- **Zero-Dollar Free-Tier Storage Split:**
+  - **Product Photos (`IMG_*`, `PRE_DECAL_*`)** upload directly to **Cloudflare R2** using deterministic overwrite keys (`drops/{dropId}/{slotKey}.jpg`). **STRICTLY NO R2 AUTO-EXPIRE LIFECYCLE RULES.**
+  - **Raw B-Roll Videos (`RAW_VID_*`)** upload directly from the Pixel to **Paid Google Drive** via Google Drive Resumable Uploads (`uploadType=resumable`) into the batch's `Drive_Folder_ID`. Never proxy video bytes through Cloudflare Workers or store raw B-roll in R2.
+- **Race-Condition Immunity:** Never read-modify-write `R2_Media_Cache` blindly. After any R2 photo upload, list the live objects under `drops/{dropId}/` and rebuild the media list from truth.
+- **Smart Loose-Car Gating:** Compute `looseReg = Math.max(0, fleetAssembled - fleetPackaged)` and `looseChase = Math.max(0, chaseAssembled - chasePackaged)` from `Unit_Progress_JSON`. Never prompt for loose photos or loose videos when no loose finished cars exist on the bench.
+- **Hand-to-Wife UX Standard:** Never display raw bracket tags (`[RAW_VID_CAR_CU]`) in primary UI copy. Keep prompts plain-English, preserve the Keep/Retake preview gate, keep the 4-digit Studio PIN gate, and maintain Network-First caching in `sw.js` with a visible version stamp.
 
-## 2. Secrets & Security
-- **NEVER commit secrets**, API keys, service account JSONs, OAuth tokens, or `.env` / `.dev.vars` files to Git.
-- Store all production secrets in Cloudflare Worker Secrets (`wrangler secret put`) and GitHub Actions Secrets.
-- Studio PIN gate (`9514` default via `STUDIO_PIN` env/config) protects the PWA UI.
-
-## 3. Infrastructure & Storage Stack
-- **Cloudflare Pages**: Hosts the standalone mobile-first PWA (`public/`).
-- **Cloudflare Workers**: Hosts the API, Drops sheet proxy, R2 upload signer / live prefix lister, and Google Drive resumable upload session initiator (`worker/`).
-- **Cloudflare R2**: Stores NLG storefront photos and finished Reels.
-  - **Zero auto-expire rules**: R2 buckets must have no lifecycle auto-expiration rules.
-  - **No `R2_Media_Cache` read-modify-write races**: Use live R2 prefix listing (`list` with `prefix`) rather than a shared mutable cache JSON file.
-  - **Deterministic overwrite keys**: Single-slot NLG media uses deterministic object keys so re-shoots overwrite cleanly.
-- **Paid Google Drive**: Stores raw B-roll videos (`RAW_VID_*`) via direct client-to-Drive resumable uploads (`uploadType=resumable` session initiated by the Worker).
-- **Google Apps Script**: Decoupled. Do NOT use `HtmlService` or GAS-hosted UI.
-
-## 4. Mobile-First Resilience Rules
-- Persist active drop/slot in `localStorage` **before** launching `<input type="file" capture>` so Android RAM kills do not lose context.
-- Downscale Rapid Intake JPEGs on-device to max `1600px` at `0.82` quality before queuing in IndexedDB.
-- Only delete an item from the IndexedDB upload queue after receiving a valid parsed JSON response with `success === true`.
+## 2. Gemini Handoff Protocol (MANDATORY)
+Whenever the user pastes a `=== GEMINI HANDOFF ===` block:
+1. **Do NOT brainstorm or redesign.** Execute the specified file creations/edits literally.
+2. Bump the `APP_VERSION` constant in `public/index.html` and `CACHE_NAME` in `public/sw.js` on every frontend change.
+3. Update this `AGENTS.md` if the handoff includes new rules.
+4. Commit and push to `main` (which deploys Cloudflare Pages/Workers and triggers the GitHub Action to overwrite `LLAMACAM_SNAPSHOT.txt` in Google Drive).

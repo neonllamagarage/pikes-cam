@@ -1,0 +1,37 @@
+name: Sync LLAMACAM_SNAPSHOT.txt to Google Drive
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'public/**'
+      - 'worker/**'
+      - 'AGENTS.md'
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build Snapshot
+        run: node scripts/build-snapshot.mjs
+      - name: Overwrite Owned Drive File In-Place (PATCH)
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          SNAPSHOT_FILE_ID: ${{ secrets.SNAPSHOT_FILE_ID }}
+        run: |
+          ACCESS_TOKEN=$(curl -s -X POST https://oauth2.googleapis.com/token \
+            -d "client_id=$GOOGLE_CLIENT_ID" \
+            -d "client_secret=$GOOGLE_CLIENT_SECRET" \
+            -d "refresh_token=$GOOGLE_REFRESH_TOKEN" \
+            -d "grant_type=refresh_token" | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).access_token)")
+          curl -f -X PATCH \
+            "https://www.googleapis.com/upload/drive/v3/files/$SNAPSHOT_FILE_ID?uploadType=media" \
+            -H "Authorization: Bearer $ACCESS_TOKEN" \
+            -H "Content-Type: text/plain" \
+            --data-binary @LLAMACAM_SNAPSHOT.txt

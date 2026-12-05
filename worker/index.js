@@ -1,156 +1,228 @@
-import { fetchDropsSheet, initiateDriveResumableUpload } from './google.js';
-import { listR2Prefix, putR2Object } from './r2.js';
+import { getGoogleAccessToken } from './google.js';
 
-function corsHeaders(request) {
-  const origin = request.headers.get('Origin') || '*';
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Studio-Pin, X-Content-Type',
-    'Access-Control-Max-Age': '86400',
-  };
-}
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Studio-Pin'
+};
 
-function jsonResponse(data, status = 200, request) {
+function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      'Content-Type': 'application/json',
-      ...corsHeaders(request),
-    },
+    headers: { 'Content-Type': 'application/json', ...CORS }
   });
 }
 
-function verifyPin(request, env) {
-  const expected = env.STUDIO_PIN || '9514';
-  const provided = request.headers.get('X-Studio-Pin') || '';
-  return provided === expected;
+async function fetchDropsSheet(env, token) {
+  const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Drops!A1:AZ200`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  const data = await res.json();
+  const rows = data.values || [];
+  if (rows.length < 2) return { headers: [], items: [] };
+  const headers = rows[0];
+  const idx = (name) => headers.indexOf(name);
+
+  const items = rows.slice(1).map((r, i) => {
+    let prog = {}, completedSteps = [], mediaCache = [];
+    try { prog = JSON.parse(r[idx('Unit_Progress_JSON')] || '{}'); } catch {}
+    try { completedSteps = JSON.parse(r[idx('Completed_Steps_JSON')] || '[]'); } catch {}
+    try { mediaCache = JSON.parse(r[idx('R2_Media_Cache')] || '[]'); } catch {}
+
+    const completedTags = new Set();
+    mediaCache.forEach((u) => {
+      const m = String(u).match(/(IMG_[A-Z0-9_]+|RAW_VID_[A-Z0-9_]+|PRE_DECAL_[A-Z0-9_]+)/);
+      if (m) completedTags.add(m[1]);
+    });
+    completedSteps.forEach((s) => {
+      if (String(s).startsWith('MEDIA_DONE_')) completedTags.add(s.replace('MEDIA_DONE_', ''));
+    });
+    const skippedTags = completedSteps
+      .filter((s) => String(s).startsWith('MEDIA_SKIP_'))
+      .map((s) => s.replace('MEDIA_SKIP_', ''));
+
+    const dropId = r[idx('Drop_ID')] || '';
+    const status = r[idx('Status')] || '';
+
+    return {
+      rowNum: i + 2,
+      dropId,
+      theme: r[idx('Theme')] || '',
+      model: r[idx('Model')] || '',
+      status,
+      mode: r[idx('Mode')] || r[26] || 'Full Custom',
+      launchDate: r[idx('Launch_Date')] || '',
+      plannedTotal: Number(r[idx('Planned_Total')] || 0),
+      plannedChase: Number(r[idx('Planned_Chase')] || 0),
+      fleetAssembled: Number(prog.fleetAssembled || 0),
+      fleetPackaged: Number(prog.fleetPackaged || 0),
+      chaseAssembled: Number(prog.chaseAssembled || 0),
+      chasePackaged: Number(prog.chasePackaged || 0),
+      heroUrl: r[idx('Hero_Image')] || '',
+      driveFolderId: r[idx('Drive_Folder_ID')] || '',
+      completedTags: [...completedTags],
+      skippedTags,
+      rawCompletedSteps: completedSteps
+    };
+  }).filter((d) => {
+    if (!d.dropId) return false;
+    const st = d.status.toLowerCase();
+    if (['sold out', 'archived', 'idea', 'dev', 'draft', 'template'].includes(st)) return false;
+    if (d.dropId.toUpperCase().startsWith('TPL-')) return false;
+    return true;
+  });
+
+  // Urgency Sort: Active/nearest Launch Date first, then highest completion ratio
+  items.sort((a, b) => {
+    const aTime = a.launchDate ? new Date(a.launchDate).getTime() : Infinity;
+    const bTime = b.launchDate ? new Date(b.launchDate).getTime() : Infinity;
+    if (aTime !== bTime) return aTime - bTime;
+    const aPct = a.plannedTotal ? a.fleetPackaged / a.plannedTotal : 0;
+    const bPct = b.plannedTotal ? b.fleetPackaged / b.plannedTotal : 0;
+    return bPct - aPct;
+  });
+
+  return { headers, items };
+}
+
+function colLetter(n) {
+  let s = '';
+  for (let x = n + 1; x > 0; x = Math.floor((x - 1) / 26)) {
+    s = String.fromCharCode(((x - 1) % 26) + 65) + s;
+  }
+  return s;
 }
 
 export default {
   async fetch(request, env) {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders(request) });
+    if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    if (request.headers.get('X-Studio-Pin') !== (env.STUDIO_PIN || '9514')) {
+      return json({ error: 'Invalid PIN' }, 401);
     }
 
     const url = new URL(request.url);
-    const path = url.pathname;
-
-    // Health check
-    if (path === '/api/health') {
-      return jsonResponse({ ok: true, service: 'llamacam-api' }, 200, request);
-    }
-
-    // Studio PIN verification
-    if (path === '/api/auth/verify' && request.method === 'POST') {
-      try {
-        const body = await request.json();
-        const expected = env.STUDIO_PIN || '9514';
-        const valid = String(body.pin || '') === expected;
-        return jsonResponse({ success: valid }, valid ? 200 : 401, request);
-      } catch {
-        return jsonResponse({ success: false, error: 'Invalid JSON' }, 400, request);
-      }
-    }
-
-    // All other /api/* routes require valid Studio PIN
-    if (path.startsWith('/api/') && !verifyPin(request, env)) {
-      return jsonResponse({ success: false, error: 'Unauthorized: Invalid Studio PIN' }, 401, request);
-    }
-
     try {
-      // =========================================================================
-      // DOMAIN 1: NEON LLAMA GARAGE (NLG) — Strictly isolated from Pike's 13
-      // =========================================================================
-      if (path === '/api/nlg/drops' && request.method === 'GET') {
-        const drops = await fetchDropsSheet(env);
-        return jsonResponse({ success: true, drops }, 200, request);
+      if (url.pathname === '/api/ping') return json({ ok: true });
+
+      const token = await getGoogleAccessToken(env, [
+        'https://www.googleapis.com/auth/spreadsheets',
+        'https://www.googleapis.com/auth/drive'
+      ]);
+
+      // 1. GET /api/drops
+      if (url.pathname === '/api/drops' && request.method === 'GET') {
+        const { items } = await fetchDropsSheet(env, token);
+        return json({ drops: items });
       }
 
-      if (path === '/api/nlg/r2/list' && request.method === 'GET') {
-        const prefix = url.searchParams.get('prefix') || '';
-        const objects = await listR2Prefix(env, prefix);
-        return jsonResponse({ success: true, prefix, objects }, 200, request);
-      }
-
-      if (path === '/api/nlg/r2/upload' && request.method === 'PUT') {
-        const key = url.searchParams.get('key');
-        if (!key) {
-          return jsonResponse({ success: false, error: 'Missing key parameter' }, 400, request);
-        }
-        const contentType = request.headers.get('Content-Type') || 'image/jpeg';
-        const result = await putR2Object(env, key, request.body, contentType);
-        return jsonResponse({ success: true, object: result }, 200, request);
-      }
-
-      if (path === '/api/nlg/drive/resumable' && request.method === 'POST') {
-        const body = await request.json();
-        const origin = request.headers.get('Origin') || '';
-        const session = await initiateDriveResumableUpload(env, {
-          fileName: body.fileName,
-          mimeType: body.mimeType,
-          fileSize: body.fileSize,
-          origin,
+      // 2. POST /api/r2/presign (Returns direct Worker PUT URL using existing NLG_MEDIA_BUCKET binding)
+      if (url.pathname === '/api/r2/presign' && request.method === 'POST') {
+        const { dropId, slotKey } = await request.json();
+        const key = `drops/${dropId}/${slotKey}.jpg`;
+        const base = env.R2_PUBLIC_BASE_URL || 'https://media.neonllamagarage.com';
+        return json({
+          uploadUrl: `${url.origin}/api/r2/upload?key=${encodeURIComponent(key)}`,
+          publicUrl: `${base}/${key}`
         });
-        return jsonResponse({ success: true, ...session }, 200, request);
       }
 
-      // =========================================================================
-      // DOMAIN 2: PIKE'S 13 RAPID INTAKE — Strictly isolated from NLG
-      // =========================================================================
-      if (path === '/api/pikes13/intake' && request.method === 'POST') {
-        const body = await request.json();
-        if (!body || !body.imageBase64 || !body.itemId) {
-          return jsonResponse(
-            { success: false, error: 'Missing required Rapid Intake fields (itemId, imageBase64)' },
-            400,
-            request
-          );
-        }
+      // 2b. PUT /api/r2/upload (Deterministic Overwrite Key — NO Auto-Expire)
+      if (url.pathname === '/api/r2/upload' && request.method === 'PUT') {
+        const key = url.searchParams.get('key');
+        if (!key || key.includes('..')) return json({ error: 'Invalid key' }, 400);
+        await env.NLG_MEDIA_BUCKET.put(key, request.body, {
+          httpMetadata: { contentType: request.headers.get('Content-Type') || 'image/jpeg' }
+        });
+        return json({ ok: true, key });
+      }
 
-        if (env.PIKES13_INTAKE_WEBHOOK_URL) {
-          const upstreamRes = await fetch(env.PIKES13_INTAKE_WEBHOOK_URL, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(env.PIKES13_API_KEY ? { Authorization: `Bearer ${env.PIKES13_API_KEY}` } : {}),
-            },
-            body: JSON.stringify(body),
+      // 3. POST /api/drops/sync-media (Race-Condition-Free R2 Prefix List -> Sheet)
+      if (url.pathname === '/api/drops/sync-media' && request.method === 'POST') {
+        const { dropId } = await request.json();
+        const listed = await env.NLG_MEDIA_BUCKET.list({ prefix: `drops/${dropId}/` });
+        const base = env.R2_PUBLIC_BASE_URL || 'https://media.neonllamagarage.com';
+        const urls = listed.objects.map((o) => `${base}/${o.key}`);
+
+        const { headers, items } = await fetchDropsSheet(env, token);
+        const drop = items.find((d) => d.dropId === dropId);
+        const colIdx = headers.indexOf('R2_Media_Cache');
+        const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
+        if (drop && colIdx > -1) {
+          const range = `Drops!${colLetter(colIdx)}${drop.rowNum}`;
+          await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueInputOption=RAW`, {
+            method: 'PUT',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ values: [[JSON.stringify(urls)]] })
           });
-          const upstreamJson = await upstreamRes.json().catch(() => ({}));
-          if (!upstreamRes.ok || upstreamJson.success !== true) {
-            return jsonResponse(
-              {
-                success: false,
-                error: upstreamJson.error || `Pike's 13 upstream error (${upstreamRes.status})`,
-              },
-              502,
-              request
-            );
-          }
-          return jsonResponse({ success: true, upstream: upstreamJson }, 200, request);
         }
-
-        // Local/dev acknowledgement when webhook URL is not yet bound
-        return jsonResponse(
-          {
-            success: true,
-            mode: 'local-ack',
-            itemId: body.itemId,
-            receivedAt: new Date().toISOString(),
-          },
-          200,
-          request
-        );
+        return json({ ok: true, count: urls.length });
       }
 
-      return jsonResponse({ success: false, error: 'Not Found' }, 404, request);
+      // 4. POST /api/drive/resumable-init (Direct Paid Google Drive Video Upload)
+      if (url.pathname === '/api/drive/resumable-init' && request.method === 'POST') {
+        const { folderId, fileName, mimeType, origin } = await request.json();
+        const parentId = folderId || env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
+        const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json; charset=UTF-8',
+            'X-Upload-Content-Type': mimeType || 'video/mp4',
+            Origin: origin
+          },
+          body: JSON.stringify({ name: fileName, parents: [parentId] })
+        });
+        const sessionUri = initRes.headers.get('Location');
+        if (!sessionUri) throw new Error('Failed to start Google Drive resumable session');
+        return json({ sessionUri });
+      }
+
+      // 5. POST /api/drops/mark-video & /api/drops/skip-forever
+      if ((url.pathname === '/api/drops/mark-video' || url.pathname === '/api/drops/skip-forever') && request.method === 'POST') {
+        const { dropId, slotKey } = await request.json();
+        const prefix = url.pathname.endsWith('skip-forever') ? 'MEDIA_SKIP_' : 'MEDIA_DONE_';
+        const { headers, items } = await fetchDropsSheet(env, token);
+        const drop = items.find((d) => d.dropId === dropId);
+        const colIdx = headers.indexOf('Completed_Steps_JSON');
+        const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
+        if (drop && colIdx > -1) {
+          const next = Array.from(new Set([...drop.rawCompletedSteps, `${prefix}${slotKey}`]));
+          const range = `Drops!${colLetter(colIdx)}${drop.rowNum}`;
+          await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueInputOption=RAW`, {
+            method: 'PUT',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ values: [[JSON.stringify(next)]] })
+          });
+        }
+        return json({ ok: true });
+      }
+
+      // 6. POST /api/drops/create (Pre-Decal Batch + Drive Folder)
+      if (url.pathname === '/api/drops/create' && request.method === 'POST') {
+        const { theme, model, color } = await request.json();
+        const parentId = env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
+        const folderRes = await fetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: `${theme} - ${model}`,
+            mimeType: 'application/vnd.google-apps.folder',
+            parents: [parentId]
+          })
+        });
+        const folder = await folderRes.json();
+        const dropId = `D-${String(Date.now()).slice(-4)}`;
+        return json({
+          drop: {
+            dropId, theme, model, color, status: 'Idea', mode: 'Pre-Decal',
+            driveFolderId: folder.id, completedTags: [], skippedTags: []
+          }
+        });
+      }
+
+      return json({ error: 'Not found' }, 404);
     } catch (err) {
-      return jsonResponse(
-        { success: false, error: err?.message || 'Internal Server Error' },
-        500,
-        request
-      );
+      return json({ error: err.message }, 500);
     }
-  },
+  }
 };
