@@ -136,26 +136,58 @@ export default {
         return json({ ok: true, key });
       }
 
-      // 3. POST /api/drops/sync-media (Race-Condition-Free R2 Prefix List -> Sheet)
+      // 3. POST /api/drops/sync-media (Stores Google Drive lh3 thumbnail URL in R2_Media_Cache & Hero_Image)
       if (url.pathname === '/api/drops/sync-media' && request.method === 'POST') {
-        const { dropId } = await request.json();
-        const listed = await env.NLG_MEDIA_BUCKET.list({ prefix: `drops/${dropId}/` });
-        const base = env.R2_PUBLIC_BASE_URL || 'https://media.neonllamagarage.com';
-        const urls = listed.objects.map((o) => `${base}/${o.key}`);
-
+        const { dropId, slotKey, driveFileId } = await request.json();
         const { headers, items } = await fetchDropsSheet(env, token);
         const drop = items.find((d) => d.dropId === dropId);
-        const colIdx = headers.indexOf('R2_Media_Cache');
         const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
-        if (drop && colIdx > -1) {
-          const range = `Drops!${colLetter(colIdx)}${drop.rowNum}`;
-          await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueInputOption=RAW`, {
-            method: 'PUT',
-            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ values: [[JSON.stringify(urls)]] })
-          });
+
+        if (drop && driveFileId) {
+          const thumbUrl = `https://lh3.googleusercontent.com/d/${driveFileId}=w2000`;
+          const cacheIdx = headers.indexOf('R2_Media_Cache');
+          const heroIdx = headers.indexOf('Hero_Image');
+          const stepsIdx = headers.indexOf('Completed_Steps_JSON');
+
+          // Mark slot done in Completed_Steps_JSON
+          if (stepsIdx > -1) {
+            const nextSteps = Array.from(new Set([...drop.rawCompletedSteps, `MEDIA_DONE_${slotKey}`]));
+            const sRange = `Drops!${colLetter(stepsIdx)}${drop.rowNum}`;
+            await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${sRange}?valueInputOption=RAW`, {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ values: [[JSON.stringify(nextSteps)]] })
+            });
+          }
+
+          // Update R2_Media_Cache with working lh3 thumbnail URL
+          if (cacheIdx > -1) {
+            const existingRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Drops!${colLetter(cacheIdx)}${drop.rowNum}`, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            const existingData = await existingRes.json();
+            let urls = [];
+            try { urls = JSON.parse(existingData.values?.[0]?.[0] || '[]'); } catch {}
+            if (!urls.includes(thumbUrl)) urls.push(thumbUrl);
+            const cRange = `Drops!${colLetter(cacheIdx)}${drop.rowNum}`;
+            await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${cRange}?valueInputOption=RAW`, {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ values: [[JSON.stringify(urls)]] })
+            });
+          }
+
+          // Update Hero_Image if empty or primary hero slot
+          if (heroIdx > -1 && (!drop.heroUrl || slotKey === 'IMG_LOOSE' || slotKey === 'IMG_PKG_F')) {
+            const hRange = `Drops!${colLetter(heroIdx)}${drop.rowNum}`;
+            await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${hRange}?valueInputOption=RAW`, {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ values: [[thumbUrl]] })
+            });
+          }
         }
-        return json({ ok: true, count: urls.length });
+        return json({ ok: true });
       }
 
       // 4. POST /api/drive/resumable-init (Direct Paid Google Drive Video Upload)

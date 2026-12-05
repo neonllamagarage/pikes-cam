@@ -1,6 +1,6 @@
 // ==========================================
 // UNIVERSAL MANIFEST: LlamaCam
-// EXPORT DATE: 2026-12-05T02:26:00.529Z
+// EXPORT DATE: 2026-12-05T02:34:16.236Z
 // ==========================================
 
 // --- FILE: AGENTS.md ---
@@ -9,7 +9,7 @@
 ## 1. Core Architectural Guardrails
 - **R-037 / R-049 / R-050 (Cross-Project Firewall):** Pike's 13 (`pikes1313`) and Neon Llama Garage (NLG) are strictly firewalled entities. Pike's 13 Rapid Intake (`Tab 2`) communicates ONLY via JSON `POST` to the legacy Pike's 13 GAS endpoint (`stageIntake`) and NEVER touches NLG databases, Drive folders, or R2 buckets.
 - **Zero-Dollar Free-Tier Storage Split:**
-  - **Product Photos (`IMG_*`, `PRE_DECAL_*`)** upload directly to **Cloudflare R2** using deterministic overwrite keys (`drops/{dropId}/{slotKey}.jpg`). **STRICTLY NO R2 AUTO-EXPIRE LIFECYCLE RULES.**
+  - **Product Photos (`IMG_*`, `PRE_DECAL_*`)** upload directly from the Pixel to **Paid Google Drive** (`driveFolderId`) via Google Drive Resumable Uploads (`uploadType=resumable`) with filenames `[<slotKey>]_<dropId>.jpg`, and store `https://lh3.googleusercontent.com/d/<FILE_ID>=w2000` in `R2_Media_Cache` / `Hero_Image` for reliable thumbnails. R2 remains optional/secondary with **STRICTLY NO R2 AUTO-EXPIRE LIFECYCLE RULES.**
   - **Raw B-Roll Videos (`RAW_VID_*`)** upload directly from the Pixel to **Paid Google Drive** via Google Drive Resumable Uploads (`uploadType=resumable`) into the batch's `Drive_Folder_ID`. Never proxy video bytes through Cloudflare Workers or store raw B-roll in R2.
 - **Race-Condition Immunity:** Never read-modify-write `R2_Media_Cache` blindly. After any R2 photo upload, list the live objects under `drops/{dropId}/` and rebuild the media list from truth.
 - **Smart Loose-Car Gating:** Compute `looseReg = Math.max(0, fleetAssembled - fleetPackaged)` and `looseChase = Math.max(0, chaseAssembled - chasePackaged)` from `Unit_Progress_JSON`. Never prompt for loose photos or loose videos when no loose finished cars exist on the bench.
@@ -516,21 +516,28 @@ self.addEventListener('fetch', (event) => {
     }
 
     async function uploadNlgPhotoToR2(item) {
-      const sign = await workerFetch('/api/r2/presign', {
+      const init = await workerFetch('/api/drive/resumable-init', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, contentType: item.blob.type || 'image/jpeg' })
+        body: JSON.stringify({
+          dropId: item.dropId,
+          folderId: item.driveFolderId,
+          fileName: `[${item.slotKey}]_${item.dropId}.jpg`,
+          mimeType: item.blob.type || 'image/jpeg',
+          origin: window.location.origin
+        })
       });
-      const putRes = await fetch(sign.uploadUrl, {
+      const putRes = await fetch(init.sessionUri, {
         method: 'PUT',
-        headers: { 'Content-Type': item.blob.type || 'image/jpeg', 'X-Studio-Pin': studioPin },
+        headers: { 'Content-Type': item.blob.type || 'image/jpeg' },
         body: item.blob
       });
-      if (!putRes.ok) throw new Error('R2 PUT failed');
+      if (!putRes.ok) throw new Error('Drive photo upload failed');
+      const uploaded = await putRes.json();
       await workerFetch('/api/drops/sync-media', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dropId: item.dropId })
+        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, driveFileId: uploaded.id })
       });
     }
 
@@ -591,16 +598,17 @@ self.addEventListener('fetch', (event) => {
       }
 
       if (mode.includes('package only')) {
+        const isPkg = Number(drop.fleetPackaged || 0) > 0;
         return [
           { key: 'IMG_CARD_F', label: 'Card Front (Unsealed)', kind: 'photo', tips: ['Head-on vertical card', 'Even lighting, no glare'] },
           { key: 'IMG_CARD_R', label: 'Card Rear (Unsealed)', kind: 'photo', tips: ['Head-on vertical rear', 'Sharp text and art'] },
-          { key: 'IMG_PKG_F', label: 'Packaged Front', kind: 'photo', tips: ['Car sealed in blister', 'Upright on turntable, zero glare'] },
-          { key: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', kind: 'photo', tips: ['3/4 angled blister profile', 'Show depth of bubble'] },
-          { key: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', kind: 'photo', tips: ['Opposite side 3/4 angle', 'Clean focus on car inside'] },
+          { key: 'IMG_PKG_F', label: 'Packaged Front', kind: 'photo', deferred: !isPkg, tips: ['Car sealed in blister', 'Upright on turntable, zero glare'] },
+          { key: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', kind: 'photo', deferred: !isPkg, tips: ['3/4 angled blister profile', 'Show depth of bubble'] },
+          { key: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', kind: 'photo', deferred: !isPkg, tips: ['Opposite side 3/4 angle', 'Clean focus on car inside'] },
           { key: 'IMG_CTX_1', label: 'Context Shot 1', kind: 'photo', tips: ['Lifestyle / Brick Shop box or display', 'Bright, inviting framing'] },
           { key: 'IMG_CTX_2', label: 'Context Shot 2', kind: 'photo', tips: ['Secondary display angle', 'Highlight scale & packaging'] },
-          { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Packaged)', kind: 'video', tips: ['Vertical 9:16', 'Full 360° spin on turntable', '2s pause at start & end'] },
-          { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card (Packaged)', kind: 'video', tips: ['Vertical 9:16', 'Slow macro glide across art & car', '2s pause at start & end'] }
+          { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Packaged)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Full 360° spin on turntable', '2s pause at start & end'] },
+          { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card (Packaged)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Slow macro glide across art & car', '2s pause at start & end'] }
         ];
       }
 
@@ -1328,26 +1336,58 @@ export default {
         return json({ ok: true, key });
       }
 
-      // 3. POST /api/drops/sync-media (Race-Condition-Free R2 Prefix List -> Sheet)
+      // 3. POST /api/drops/sync-media (Stores Google Drive lh3 thumbnail URL in R2_Media_Cache & Hero_Image)
       if (url.pathname === '/api/drops/sync-media' && request.method === 'POST') {
-        const { dropId } = await request.json();
-        const listed = await env.NLG_MEDIA_BUCKET.list({ prefix: `drops/${dropId}/` });
-        const base = env.R2_PUBLIC_BASE_URL || 'https://media.neonllamagarage.com';
-        const urls = listed.objects.map((o) => `${base}/${o.key}`);
-
+        const { dropId, slotKey, driveFileId } = await request.json();
         const { headers, items } = await fetchDropsSheet(env, token);
         const drop = items.find((d) => d.dropId === dropId);
-        const colIdx = headers.indexOf('R2_Media_Cache');
         const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
-        if (drop && colIdx > -1) {
-          const range = `Drops!${colLetter(colIdx)}${drop.rowNum}`;
-          await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueInputOption=RAW`, {
-            method: 'PUT',
-            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ values: [[JSON.stringify(urls)]] })
-          });
+
+        if (drop && driveFileId) {
+          const thumbUrl = `https://lh3.googleusercontent.com/d/${driveFileId}=w2000`;
+          const cacheIdx = headers.indexOf('R2_Media_Cache');
+          const heroIdx = headers.indexOf('Hero_Image');
+          const stepsIdx = headers.indexOf('Completed_Steps_JSON');
+
+          // Mark slot done in Completed_Steps_JSON
+          if (stepsIdx > -1) {
+            const nextSteps = Array.from(new Set([...drop.rawCompletedSteps, `MEDIA_DONE_${slotKey}`]));
+            const sRange = `Drops!${colLetter(stepsIdx)}${drop.rowNum}`;
+            await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${sRange}?valueInputOption=RAW`, {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ values: [[JSON.stringify(nextSteps)]] })
+            });
+          }
+
+          // Update R2_Media_Cache with working lh3 thumbnail URL
+          if (cacheIdx > -1) {
+            const existingRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Drops!${colLetter(cacheIdx)}${drop.rowNum}`, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            const existingData = await existingRes.json();
+            let urls = [];
+            try { urls = JSON.parse(existingData.values?.[0]?.[0] || '[]'); } catch {}
+            if (!urls.includes(thumbUrl)) urls.push(thumbUrl);
+            const cRange = `Drops!${colLetter(cacheIdx)}${drop.rowNum}`;
+            await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${cRange}?valueInputOption=RAW`, {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ values: [[JSON.stringify(urls)]] })
+            });
+          }
+
+          // Update Hero_Image if empty or primary hero slot
+          if (heroIdx > -1 && (!drop.heroUrl || slotKey === 'IMG_LOOSE' || slotKey === 'IMG_PKG_F')) {
+            const hRange = `Drops!${colLetter(heroIdx)}${drop.rowNum}`;
+            await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${hRange}?valueInputOption=RAW`, {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ values: [[thumbUrl]] })
+            });
+          }
         }
-        return json({ ok: true, count: urls.length });
+        return json({ ok: true });
       }
 
       // 4. POST /api/drive/resumable-init (Direct Paid Google Drive Video Upload)

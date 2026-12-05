@@ -432,21 +432,28 @@
     }
 
     async function uploadNlgPhotoToR2(item) {
-      const sign = await workerFetch('/api/r2/presign', {
+      const init = await workerFetch('/api/drive/resumable-init', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, contentType: item.blob.type || 'image/jpeg' })
+        body: JSON.stringify({
+          dropId: item.dropId,
+          folderId: item.driveFolderId,
+          fileName: `[${item.slotKey}]_${item.dropId}.jpg`,
+          mimeType: item.blob.type || 'image/jpeg',
+          origin: window.location.origin
+        })
       });
-      const putRes = await fetch(sign.uploadUrl, {
+      const putRes = await fetch(init.sessionUri, {
         method: 'PUT',
-        headers: { 'Content-Type': item.blob.type || 'image/jpeg', 'X-Studio-Pin': studioPin },
+        headers: { 'Content-Type': item.blob.type || 'image/jpeg' },
         body: item.blob
       });
-      if (!putRes.ok) throw new Error('R2 PUT failed');
+      if (!putRes.ok) throw new Error('Drive photo upload failed');
+      const uploaded = await putRes.json();
       await workerFetch('/api/drops/sync-media', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dropId: item.dropId })
+        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, driveFileId: uploaded.id })
       });
     }
 
@@ -507,16 +514,17 @@
       }
 
       if (mode.includes('package only')) {
+        const isPkg = Number(drop.fleetPackaged || 0) > 0;
         return [
           { key: 'IMG_CARD_F', label: 'Card Front (Unsealed)', kind: 'photo', tips: ['Head-on vertical card', 'Even lighting, no glare'] },
           { key: 'IMG_CARD_R', label: 'Card Rear (Unsealed)', kind: 'photo', tips: ['Head-on vertical rear', 'Sharp text and art'] },
-          { key: 'IMG_PKG_F', label: 'Packaged Front', kind: 'photo', tips: ['Car sealed in blister', 'Upright on turntable, zero glare'] },
-          { key: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', kind: 'photo', tips: ['3/4 angled blister profile', 'Show depth of bubble'] },
-          { key: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', kind: 'photo', tips: ['Opposite side 3/4 angle', 'Clean focus on car inside'] },
+          { key: 'IMG_PKG_F', label: 'Packaged Front', kind: 'photo', deferred: !isPkg, tips: ['Car sealed in blister', 'Upright on turntable, zero glare'] },
+          { key: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', kind: 'photo', deferred: !isPkg, tips: ['3/4 angled blister profile', 'Show depth of bubble'] },
+          { key: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', kind: 'photo', deferred: !isPkg, tips: ['Opposite side 3/4 angle', 'Clean focus on car inside'] },
           { key: 'IMG_CTX_1', label: 'Context Shot 1', kind: 'photo', tips: ['Lifestyle / Brick Shop box or display', 'Bright, inviting framing'] },
           { key: 'IMG_CTX_2', label: 'Context Shot 2', kind: 'photo', tips: ['Secondary display angle', 'Highlight scale & packaging'] },
-          { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Packaged)', kind: 'video', tips: ['Vertical 9:16', 'Full 360° spin on turntable', '2s pause at start & end'] },
-          { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card (Packaged)', kind: 'video', tips: ['Vertical 9:16', 'Slow macro glide across art & car', '2s pause at start & end'] }
+          { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Packaged)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Full 360° spin on turntable', '2s pause at start & end'] },
+          { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card (Packaged)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Slow macro glide across art & car', '2s pause at start & end'] }
         ];
       }
 
