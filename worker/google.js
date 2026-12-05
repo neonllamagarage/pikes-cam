@@ -134,7 +134,13 @@ export async function fetchDropsSheet(env) {
 
     const status = record.Status || record.status || 'active';
     const statusLower = status.toLowerCase();
-    if (statusLower === 'idea' || statusLower === 'dev' || statusLower === 'draft') {
+    if (
+      statusLower === 'idea' ||
+      statusLower === 'dev' ||
+      statusLower === 'draft' ||
+      statusLower === 'template' ||
+      dropId.toUpperCase().startsWith('TPL-')
+    ) {
       continue;
     }
 
