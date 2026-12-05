@@ -1,0 +1,22 @@
+name = "llamacam-api"
+main = "worker/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+DROPS_SHEET_ID = "17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ"
+DROPS_SHEET_RANGE = "Drops!A1:Z500"
+DRIVE_RAW_FOLDER_NAME = "RAW_VIDEOS"
+DRIVE_SNAPSHOT_FOLDER_NAME = "Code_Snapshots"
+STUDIO_PIN = "9514"
+
+[[r2_buckets]]
+binding = "NLG_MEDIA_BUCKET"
+bucket_name = "nlg-media"
+
+# Secrets to configure via `wrangler secret put`:
+# - GOOGLE_SERVICE_ACCOUNT_JSON (Service account with Sheets read + Drive file/folder write)
+# - R2_ACCESS_KEY_ID (Optional, if using S3 presigned URLs instead of Worker proxy PUT)
+# - R2_SECRET_ACCESS_KEY (Optional, if using S3 presigned URLs)
+# - R2_ACCOUNT_ID (Optional, if using S3 presigned URLs)
+# - PIKES13_INTAKE_WEBHOOK_URL (Isolated Pike's 13 Rapid Intake endpoint)
+# - PIKES13_API_KEY (Isolated Pike's 13 API key, if applicable)

@@ -1,0 +1,15 @@
+{
+  "name": "llamacam",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone mobile-first PWA for Neon Llama Garage media capture & Pike's 13 Rapid Intake",
+  "scripts": {
+    "dev:worker": "npx wrangler dev",
+    "deploy:worker": "npx wrangler deploy",
+    "deploy:pages": "npx wrangler pages deploy public --project-name=llamacam",
+    "snapshot": "node scripts/generate-snapshot.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}

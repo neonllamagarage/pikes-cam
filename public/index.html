@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#020c1b" />
+  <title>LlamaCam Studio</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- 4-Digit Studio PIN Gate -->
+  <section id="pinGate" class="pin-gate">
+    <div class="pin-title">LLAMACAM STUDIO</div>
+    <div class="muted">Enter 4-digit Studio PIN</div>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+    </div>
+    <div class="pin-error" id="pinError"></div>
+    <div class="pin-pad" id="pinPad">
+      <button class="pin-btn" data-key="1">1</button>
+      <button class="pin-btn" data-key="2">2</button>
+      <button class="pin-btn" data-key="3">3</button>
+      <button class="pin-btn" data-key="4">4</button>
+      <button class="pin-btn" data-key="5">5</button>
+      <button class="pin-btn" data-key="6">6</button>
+      <button class="pin-btn" data-key="7">7</button>
+      <button class="pin-btn" data-key="8">8</button>
+      <button class="pin-btn" data-key="9">9</button>
+      <button class="pin-btn" data-key="clear">CLR</button>
+      <button class="pin-btn" data-key="0">0</button>
+      <button class="pin-btn" data-key="back">⌫</button>
+    </div>
+  </section>
+
+  <!-- Main App Shell -->
+  <div id="appShell" class="hidden">
+    <header class="app-header">
+      <div class="brand">🦙 LlamaCam</div>
+      <div id="netStatus" class="status-pill">Checking...</div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="nlg">NLG Media</button>
+      <button class="tab-btn" data-tab="rapid">Rapid Intake</button>
+      <button class="tab-btn" data-tab="verify">Verification</button>
+    </nav>
+
+    <main class="main-content">
+      <!-- TAB 1: NLG Media Capture Studio -->
+      <section id="tab-nlg">
+        <div class="card">
+          <label for="dropSelect">Active Neon Llama Garage Drop</label>
+          <select id="dropSelect"></select>
+          <div id="dropMeta" class="muted"></div>
+        </div>
+
+        <div id="nlgSlotsContainer"></div>
+      </section>
+
+      <!-- TAB 2: Rapid Intake (Pike's 13) -->
+      <section id="tab-rapid" class="hidden">
+        <div class="card">
+          <h3 class="card-title">Pike's 13 Rapid Intake</h3>
+          <p class="muted">Strictly isolated from NLG. JPEGs are downscaled on-device to 1600px @ 0.82 quality and queued offline in IndexedDB.</p>
+          <label for="rapidItemId">Item / SKU / Member ID</label>
+          <input type="text" id="rapidItemId" placeholder="e.g. P13-1042" />
+          <label for="rapidNote">Note (optional)</label>
+          <input type="text" id="rapidNote" placeholder="Condition or intake note" />
+          <input type="file" id="rapidCameraInput" accept="image/*" capture="environment" class="hidden" />
+          <div class="btn-row">
+            <button id="rapidCaptureBtn" class="btn btn-pink">Capture &amp; Queue</button>
+            <button id="rapidFlushBtn" class="btn">Sync Queue</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Offline Upload Queue (<span id="queueCount">0</span>)</h3>
+          <div id="queueList" class="muted">Queue is empty.</div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Verification (Phase 2 Scaffold) -->
+      <section id="tab-verify" class="hidden">
+        <div class="card">
+          <h3 class="card-title">Verification (Phase 2 Scaffold)</h3>
+          <p class="muted">Live R2 prefix inspection and drop completeness QA will live here in Phase 2.</p>
+          <div class="btn-row">
+            <button id="verifyR2Btn" class="btn btn-primary">Inspect Live R2 Prefix</button>
+          </div>
+          <pre id="verifyOutput" class="muted" style="white-space: pre-wrap; margin-top: 12px;"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Hidden file inputs for NLG Media -->
+  <input type="file" id="nlgPhotoInput" accept="image/*" capture="environment" class="hidden" />
+  <input type="file" id="nlgVideoCamInput" accept="video/*" capture="environment" class="hidden" />
+  <input type="file" id="nlgVideoGalleryInput" accept="video/*" class="hidden" />
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
