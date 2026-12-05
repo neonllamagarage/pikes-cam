@@ -136,15 +136,18 @@ export default {
         return json({ ok: true, key });
       }
 
-      // 3. POST /api/drops/sync-media (Stores Google Drive lh3 thumbnail URL in R2_Media_Cache & Hero_Image)
+      // 3. POST /api/drops/sync-media (Stores Google Drive lh3 thumbnail URL or R2 fallback URL in R2_Media_Cache & Hero_Image)
       if (url.pathname === '/api/drops/sync-media' && request.method === 'POST') {
-        const { dropId, slotKey, driveFileId } = await request.json();
+        const { dropId, slotKey, driveFileId, r2Key } = await request.json();
         const { headers, items } = await fetchDropsSheet(env, token);
         const drop = items.find((d) => d.dropId === dropId);
         const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
 
-        if (drop && driveFileId) {
-          const thumbUrl = `https://lh3.googleusercontent.com/d/${driveFileId}=w2000`;
+        if (drop && (driveFileId || r2Key)) {
+          const base = env.R2_PUBLIC_BASE_URL || 'https://media.neonllamagarage.com';
+          const thumbUrl = driveFileId
+            ? `https://lh3.googleusercontent.com/d/${driveFileId}=w2000`
+            : `${base}/${r2Key}`;
           const cacheIdx = headers.indexOf('R2_Media_Cache');
           const heroIdx = headers.indexOf('Hero_Image');
           const stepsIdx = headers.indexOf('Completed_Steps_JSON');
@@ -190,10 +193,44 @@ export default {
         return json({ ok: true });
       }
 
-      // 4. POST /api/drive/resumable-init (Direct Paid Google Drive Video Upload)
+      // 4. POST /api/drive/resumable-init (Direct Paid Google Drive Video/Photo Upload)
       if (url.pathname === '/api/drive/resumable-init' && request.method === 'POST') {
-        const { folderId, fileName, mimeType, origin } = await request.json();
-        const parentId = folderId || env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
+        const { dropId, folderId, fileName, mimeType, origin } = await request.json();
+        let parentId = folderId;
+        if (!parentId && dropId) {
+          const { headers, items } = await fetchDropsSheet(env, token);
+          const drop = items.find((d) => d.dropId === dropId);
+          if (drop) {
+            parentId = drop.driveFolderId;
+            if (!parentId) {
+              const masterId = env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
+              const fRes = await fetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  name: `${drop.dropId} - ${drop.theme || drop.model || 'Batch'}`,
+                  mimeType: 'application/vnd.google-apps.folder',
+                  parents: [masterId]
+                })
+              });
+              const fData = await fRes.json();
+              if (fData.id) {
+                parentId = fData.id;
+                const folderColIdx = headers.indexOf('Drive_Folder_ID');
+                const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
+                if (folderColIdx > -1) {
+                  const fRange = `Drops!${colLetter(folderColIdx)}${drop.rowNum}`;
+                  await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${fRange}?valueInputOption=RAW`, {
+                    method: 'PUT',
+                    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ values: [[parentId]] })
+                  });
+                }
+              }
+            }
+          }
+        }
+        parentId = parentId || env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
         const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
           method: 'POST',
           headers: {
@@ -205,7 +242,10 @@ export default {
           body: JSON.stringify({ name: fileName, parents: [parentId] })
         });
         const sessionUri = initRes.headers.get('Location');
-        if (!sessionUri) throw new Error('Failed to start Google Drive resumable session');
+        if (!sessionUri) {
+          const errText = await initRes.text();
+          throw new Error(`Drive resumable init failed (${initRes.status}): ${errText}`);
+        }
         return json({ sessionUri });
       }
 
@@ -274,6 +314,80 @@ export default {
             driveFolderId: folder.id, completedTags: [], skippedTags: []
           }
         });
+      }
+
+      // 7. POST /api/admin/migrate-r2-to-drive (One-time R2 -> Google Drive migration)
+      if (url.pathname === '/api/admin/migrate-r2-to-drive' && request.method === 'POST') {
+        const { dropIds } = await request.json();
+        const { headers, items } = await fetchDropsSheet(env, token);
+        const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
+        const cacheIdx = headers.indexOf('R2_Media_Cache');
+        const heroIdx = headers.indexOf('Hero_Image');
+        const results = [];
+
+        for (const dropId of dropIds || []) {
+          const drop = items.find((d) => d.dropId === dropId);
+          if (!drop) {
+            results.push({ dropId, error: 'Drop not found in sheet' });
+            continue;
+          }
+          const listed = await env.NLG_MEDIA_BUCKET.list({ prefix: `drops/${dropId}/` });
+          const migratedUrls = [];
+          const parentId = drop.driveFolderId || env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
+
+          for (const obj of listed.objects) {
+            const r2Obj = await env.NLG_MEDIA_BUCKET.get(obj.key);
+            if (!r2Obj) continue;
+            const fileNamePart = obj.key.split('/').pop() || 'IMG.jpg';
+            const slotKey = fileNamePart.replace(/\.[^.]+$/, '');
+            const driveFileName = `[${slotKey}]_${dropId}.jpg`;
+            const contentType = r2Obj.httpMetadata?.contentType || 'image/jpeg';
+
+            const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true', {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json; charset=UTF-8',
+                'X-Upload-Content-Type': contentType
+              },
+              body: JSON.stringify({ name: driveFileName, parents: [parentId] })
+            });
+            const sessionUri = initRes.headers.get('Location');
+            if (!sessionUri) continue;
+
+            const putRes = await fetch(sessionUri, {
+              method: 'PUT',
+              headers: { 'Content-Type': contentType },
+              body: await r2Obj.arrayBuffer()
+            });
+            if (!putRes.ok) continue;
+            const uploaded = await putRes.json();
+            const thumbUrl = `https://lh3.googleusercontent.com/d/${uploaded.id}=w2000`;
+            migratedUrls.push({ key: obj.key, driveFileName, fileId: uploaded.id, thumbUrl });
+          }
+
+          if (migratedUrls.length > 0) {
+            const newThumbUrls = migratedUrls.map((m) => m.thumbUrl);
+            if (cacheIdx > -1) {
+              const cRange = `Drops!${colLetter(cacheIdx)}${drop.rowNum}`;
+              await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${cRange}?valueInputOption=RAW`, {
+                method: 'PUT',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ values: [[JSON.stringify(newThumbUrls)]] })
+              });
+            }
+            if (heroIdx > -1 && (!drop.heroUrl || drop.heroUrl.includes('media.neonllamagarage.com'))) {
+              const hRange = `Drops!${colLetter(heroIdx)}${drop.rowNum}`;
+              await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${hRange}?valueInputOption=RAW`, {
+                method: 'PUT',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ values: [[newThumbUrls[0]]] })
+              });
+            }
+          }
+          results.push({ dropId, count: migratedUrls.length, migrated: migratedUrls });
+        }
+        return json({ ok: true, results });
       }
 
       return json({ error: 'Not found' }, 404);

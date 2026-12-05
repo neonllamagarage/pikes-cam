@@ -57,11 +57,11 @@
     <div class="flex items-center gap-2">
       <span class="text-lg">🦙</span>
       <span class="font-black text-sm tracking-wider text-white">LLAMACAM</span>
-      <span class="text-[10px] font-mono text-slate-500">v1.0.0</span>
+      <span class="text-[10px] font-mono text-slate-500">v1.0.2</span>
     </div>
-    <div id="syncPill" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5">
+    <button id="syncPill" onclick="alert(lastSyncError || 'Queue healthy'); flushUploadQueue();" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5 cursor-pointer active:scale-95">
       <span>✔</span> <span>Synced</span>
-    </div>
+    </button>
   </header>
 
   <!-- =========================================================
@@ -329,6 +329,7 @@
     // =========================================================
     let idb = null;
     let isFlushingQueue = false;
+    let lastSyncError = '';
 
     function openQueueDB() {
       return new Promise((resolve, reject) => {
@@ -374,6 +375,7 @@
     }
 
     function updateSyncPill(count, errorMsg) {
+      lastSyncError = errorMsg || '';
       const pill = document.getElementById('syncPill');
       if (errorMsg) {
         pill.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-950 border border-rose-700 text-rose-300 flex items-center gap-1.5';
@@ -432,28 +434,47 @@
     }
 
     async function uploadNlgPhotoToR2(item) {
-      const init = await workerFetch('/api/drive/resumable-init', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          dropId: item.dropId,
-          folderId: item.driveFolderId,
-          fileName: `[${item.slotKey}]_${item.dropId}.jpg`,
-          mimeType: item.blob.type || 'image/jpeg',
-          origin: window.location.origin
-        })
-      });
-      const putRes = await fetch(init.sessionUri, {
+      try {
+        const init = await workerFetch('/api/drive/resumable-init', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dropId: item.dropId,
+            folderId: item.driveFolderId,
+            fileName: `[${item.slotKey}]_${item.dropId}.jpg`,
+            mimeType: item.blob.type || 'image/jpeg',
+            origin: window.location.origin
+          })
+        });
+        const putRes = await fetch(init.sessionUri, {
+          method: 'PUT',
+          headers: { 'Content-Type': item.blob.type || 'image/jpeg' },
+          body: item.blob
+        });
+        if (!putRes.ok) throw new Error(`Drive photo upload failed (${putRes.status})`);
+        const uploaded = await putRes.json();
+        await workerFetch('/api/drops/sync-media', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, driveFileId: uploaded.id })
+        });
+        return;
+      } catch (driveErr) {
+        console.warn('Drive photo upload failed, falling back to R2:', driveErr.message);
+      }
+
+      // Fallback: upload directly to R2 NLG_MEDIA_BUCKET so queue never stalls
+      const r2Key = `drops/${item.dropId}/${item.slotKey}.jpg`;
+      const putR2 = await fetch(`${WORKER_URL}/api/r2/upload?key=${encodeURIComponent(r2Key)}`, {
         method: 'PUT',
-        headers: { 'Content-Type': item.blob.type || 'image/jpeg' },
+        headers: { 'Content-Type': item.blob.type || 'image/jpeg', 'X-Studio-Pin': studioPin },
         body: item.blob
       });
-      if (!putRes.ok) throw new Error('Drive photo upload failed');
-      const uploaded = await putRes.json();
+      if (!putR2.ok) throw new Error(`R2 fallback PUT failed (${putR2.status})`);
       await workerFetch('/api/drops/sync-media', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, driveFileId: uploaded.id })
+        body: JSON.stringify({ dropId: item.dropId, slotKey: item.slotKey, r2Key })
       });
     }
 
