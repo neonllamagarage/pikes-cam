@@ -197,6 +197,30 @@ export default {
         return json({ ok: true });
       }
 
+      // 5b. POST /api/drops/mark-packaged (Updates Unit_Progress_JSON.fleetPackaged)
+      if (url.pathname === '/api/drops/mark-packaged' && request.method === 'POST') {
+        const { dropId } = await request.json();
+        const { headers, items } = await fetchDropsSheet(env, token);
+        const drop = items.find((d) => d.dropId === dropId);
+        const colIdx = headers.indexOf('Unit_Progress_JSON');
+        const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
+        if (drop && colIdx > -1) {
+          const nextProg = {
+            fleetAssembled: drop.fleetAssembled,
+            fleetPackaged: Math.max(1, drop.fleetPackaged, drop.plannedTotal || 1),
+            chaseAssembled: drop.chaseAssembled,
+            chasePackaged: drop.chasePackaged
+          };
+          const range = `Drops!${colLetter(colIdx)}${drop.rowNum}`;
+          await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueInputOption=RAW`, {
+            method: 'PUT',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ values: [[JSON.stringify(nextProg)]] })
+          });
+        }
+        return json({ ok: true });
+      }
+
       // 6. POST /api/drops/create (Pre-Decal Batch + Drive Folder)
       if (url.pathname === '/api/drops/create' && request.method === 'POST') {
         const { theme, model, color } = await request.json();
