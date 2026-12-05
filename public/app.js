@@ -130,7 +130,7 @@ const NLG_SLOTS = [
   { id: 'hero_front', label: 'Hero Front Photo', type: 'photo', deterministic: true },
   { id: 'detail_1', label: 'Detail Shot', type: 'photo', deterministic: true },
   { id: 'loose_shot', label: 'Loose Inventory Shot', type: 'photo', deterministic: true, requiresLoose: true },
-  { id: 'finished_reel', label: 'Finished Reel (R2)', type: 'video', deterministic: true },
+  { id: 'finished_reel', label: 'Finished Video / Reel', type: 'video', deterministic: true },
   { id: 'raw_broll', label: 'Raw B-Roll (Google Drive)', type: 'raw_video', deterministic: false },
 ];
 
@@ -211,11 +211,21 @@ function renderNlgSlots() {
 
   if (!drop) {
     metaEl.textContent = 'No drops available.';
+    document.getElementById('dropHeroWrap').classList.add('hidden');
     container.innerHTML = '';
     return;
   }
 
-  metaEl.textContent = `Loose Inventory: ${drop.looseInventory} ${drop.hasLooseInventory ? '(Loose shot enabled)' : '(Loose shot suppressed)'}`;
+  const heroWrap = document.getElementById('dropHeroWrap');
+  const heroImg = document.getElementById('dropHeroImg');
+  if (drop.heroImage) {
+    heroImg.src = drop.heroImage;
+    heroWrap.classList.remove('hidden');
+  } else {
+    heroWrap.classList.add('hidden');
+  }
+
+  metaEl.textContent = `Status: ${drop.status} · Loose Inventory: ${drop.looseInventory} ${drop.hasLooseInventory ? '(Loose shot enabled)' : '(Loose shot suppressed)'}`;
 
   const skipForever = getSkipForeverSet();
   container.innerHTML = '';

@@ -112,13 +112,17 @@ export async function fetchDropsSheet(env) {
     });
 
     const dropId =
+      record.Drop_ID ||
       record.drop_id ||
       record.DropID ||
       record.ID ||
       record.id ||
       record.SKU ||
       `DROP_${i}`;
-    const title = record.title || record.Title || record.Name || record.name || dropId;
+    const fallbackTitle = [record.Theme, record.Model, record.Color]
+      .filter((v) => v && v !== 'TBD')
+      .join(' · ');
+    const title = record.Title || record.title || record.Name || record.name || fallbackTitle || dropId;
     const looseRaw =
       record.loose_inventory ||
       record.LooseInventory ||
@@ -131,7 +135,8 @@ export async function fetchDropsSheet(env) {
     drops.push({
       dropId,
       title,
-      status: record.status || record.Status || 'active',
+      status: record.Status || record.status || 'active',
+      heroImage: record.Hero_Image || record.hero_image || '',
       looseInventory: Number.isNaN(looseCount) ? (hasLooseInventory ? 1 : 0) : looseCount,
       hasLooseInventory,
       raw: record,
