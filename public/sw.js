@@ -1,4 +1,4 @@
-const CACHE_NAME = 'llamacam-v1.0.3';
+const CACHE_NAME = 'llamacam-v1.0.4';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

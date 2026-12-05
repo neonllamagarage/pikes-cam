@@ -58,6 +58,7 @@ async function fetchDropsSheet(env, token) {
       fleetPackaged: Number(prog.fleetPackaged || 0),
       chaseAssembled: Number(prog.chaseAssembled || 0),
       chasePackaged: Number(prog.chasePackaged || 0),
+      donorCarsOnHand: Number(prog.donorCarsOnHand || 0),
       heroUrl: r[idx('Hero_Image')] || '',
       driveFolderId: r[idx('Drive_Folder_ID')] || '',
       completedTags: [...completedTags],
@@ -294,10 +295,15 @@ export default {
         return json({ ok: true });
       }
 
-      // 6. POST /api/drops/create (Pre-Decal Batch + Drive Folder)
+      // 6. POST /api/drops/create (Pre-Decal or Package Only Batch + Drive Folder + Sheets SSoT)
       if (url.pathname === '/api/drops/create' && request.method === 'POST') {
         const driveToken = await getUserDriveAccessToken(env);
-        const { theme, model, color } = await request.json();
+        const { mode = 'Pre-Decal', theme, model, color, donorCarsOnHand } = await request.json();
+        const isPackageOnly = mode === 'Package Only';
+        const status = isPackageOnly ? 'WIP' : 'Idea';
+        const resolvedMode = isPackageOnly ? 'Package Only' : 'Pre-Decal';
+        const donorCount = Number(donorCarsOnHand || 0);
+
         const parentId = env.MASTER_DRIVE_FOLDER_ID || '15msgKuAWbKa6DeXMF8zqJRdP0FAnc6J0';
         const folderRes = await fetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true', {
           method: 'POST',
@@ -310,10 +316,56 @@ export default {
         });
         const folder = await folderRes.json();
         const dropId = `D-${String(Date.now()).slice(-4)}`;
+
+        const sheetId = env.NLG_SHEET_ID || env.DROPS_SHEET_ID || '17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ';
+        const headerRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Drops!A1:AZ1`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const headerData = await headerRes.json();
+        const headers = (headerData.values && headerData.values[0]) || [];
+
+        const newRow = new Array(Math.max(headers.length, 27)).fill('');
+        const setCol = (name, val) => {
+          const idx = headers.indexOf(name);
+          if (idx >= 0) newRow[idx] = val;
+        };
+        setCol('Drop_ID', dropId);
+        setCol('Theme', theme || '');
+        setCol('Model', model || '');
+        setCol('Status', status);
+        setCol('Mode', resolvedMode);
+        setCol('Drive_Folder_ID', folder.id || '');
+        if (isPackageOnly) {
+          setCol('Unit_Progress_JSON', JSON.stringify({
+            cardsPrinted: 0,
+            cardsListed: 0,
+            cardsSold: 0,
+            donorCarsOnHand: donorCount,
+            fleetPackaged: 0,
+            packagedListed: 0,
+            packagedSold: 0
+          }));
+        }
+
+        await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Drops!A1:append?valueInputOption=USER_ENTERED`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values: [newRow] })
+        });
+
         return json({
           drop: {
-            dropId, theme, model, color, status: 'Idea', mode: 'Pre-Decal',
-            driveFolderId: folder.id, completedTags: [], skippedTags: []
+            dropId,
+            theme,
+            model,
+            color,
+            status,
+            mode: resolvedMode,
+            driveFolderId: folder.id,
+            donorCarsOnHand: donorCount,
+            fleetPackaged: 0,
+            completedTags: [],
+            skippedTags: []
           }
         });
       }
