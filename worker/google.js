@@ -132,10 +132,16 @@ export async function fetchDropsSheet(env) {
     const looseCount = parseInt(looseRaw, 10);
     const hasLooseInventory = !Number.isNaN(looseCount) ? looseCount > 0 : /^true|yes|y$/i.test(looseRaw);
 
+    const status = record.Status || record.status || 'active';
+    const statusLower = status.toLowerCase();
+    if (statusLower === 'idea' || statusLower === 'dev' || statusLower === 'draft') {
+      continue;
+    }
+
     drops.push({
       dropId,
       title,
-      status: record.Status || record.status || 'active',
+      status,
       heroImage: record.Hero_Image || record.hero_image || '',
       looseInventory: Number.isNaN(looseCount) ? (hasLooseInventory ? 1 : 0) : looseCount,
       hasLooseInventory,

@@ -130,7 +130,6 @@ const NLG_SLOTS = [
   { id: 'hero_front', label: 'Hero Front Photo', type: 'photo', deterministic: true },
   { id: 'detail_1', label: 'Detail Shot', type: 'photo', deterministic: true },
   { id: 'loose_shot', label: 'Loose Inventory Shot', type: 'photo', deterministic: true, requiresLoose: true },
-  { id: 'finished_reel', label: 'Finished Video / Reel', type: 'video', deterministic: true },
   { id: 'raw_broll', label: 'Raw B-Roll (Google Drive)', type: 'raw_video', deterministic: false },
 ];
 
