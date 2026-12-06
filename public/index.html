@@ -57,7 +57,7 @@
     <div class="flex items-center gap-2">
       <span class="text-lg">🦙</span>
       <span class="font-black text-sm tracking-wider text-white">LLAMACAM</span>
-      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.6 ↻</button>
+      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.7 ↻</button>
     </div>
     <button id="syncPill" onclick="alert(lastSyncError || 'Queue healthy'); flushUploadQueue();" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5 cursor-pointer active:scale-95">
       <span>✔</span> <span>Synced</span>
@@ -544,16 +544,20 @@
       }
 
       if (mode.includes('package only')) {
-        const isPkg = Number(drop.fleetPackaged || 0) > 0 || Number(drop.donorCarsOnHand || 0) > 0;
+        const isPkg = Number(drop.fleetPackaged || 0) > 0;
+        const hasPrintedCard =
+          Number(drop.cardsPrinted || 0) >= 1 ||
+          Boolean(drop.cardProofed) ||
+          Boolean(drop.packagePrinted) ||
+          isPkg;
         return [
-          { key: 'IMG_GLORY', label: 'Glory Shot (Loose Car)', kind: 'photo', tips: ['45° hero angle on black turntable', 'Clean lighting, sharp focus'] },
-          { key: 'IMG_CARD_F', label: 'Card Front (Unsealed)', kind: 'photo', tips: ['Head-on vertical card', 'Even lighting, no glare'] },
-          { key: 'IMG_CARD_R', label: 'Card Rear (Unsealed)', kind: 'photo', tips: ['Head-on vertical rear', 'Sharp text and art'] },
+          { key: 'IMG_CARD_F', label: 'Card Front (Unsealed)', kind: 'photo', deferred: !hasPrintedCard, tips: ['Head-on vertical card', 'Even lighting, no glare'] },
+          { key: 'IMG_CARD_R', label: 'Card Rear (Unsealed)', kind: 'photo', deferred: !hasPrintedCard, tips: ['Head-on vertical rear', 'Sharp text and art'] },
           { key: 'IMG_PKG_F', label: 'Packaged Front', kind: 'photo', deferred: !isPkg, tips: ['Car sealed in blister', 'Upright on turntable, zero glare'] },
           { key: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', kind: 'photo', deferred: !isPkg, tips: ['3/4 angled blister profile', 'Show depth of bubble'] },
           { key: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', kind: 'photo', deferred: !isPkg, tips: ['Opposite side 3/4 angle', 'Clean focus on car inside'] },
-          { key: 'IMG_CTX_1', label: 'Context Shot 1', kind: 'photo', tips: ['Lifestyle / Brick Shop box or display', 'Bright, inviting framing'] },
-          { key: 'IMG_CTX_2', label: 'Context Shot 2', kind: 'photo', tips: ['Secondary display angle', 'Highlight scale & packaging'] },
+          { key: 'IMG_CTX_1', label: 'Context Shot 1', kind: 'photo', deferred: !hasPrintedCard, tips: ['Lifestyle / Brick Shop box or display', 'Bright, inviting framing'] },
+          { key: 'IMG_CTX_2', label: 'Context Shot 2', kind: 'photo', deferred: !hasPrintedCard, tips: ['Secondary display angle', 'Highlight scale & packaging'] },
           { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Packaged)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Full 360° spin on turntable', '2s pause at start & end'] },
           { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card (Packaged)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Slow macro glide across art & car', '2s pause at start & end'] }
         ];
@@ -602,6 +606,7 @@
           if (s.state === 'loose_reg' && (looseReg <= 0 || allPackaged)) deferred = true;
           if (s.state === 'loose_chase' && (looseChase <= 0 || allPackaged)) deferred = true;
           if ((s.state === 'pkg' || s.state === 'pkg_chase') && Number(drop.fleetPackaged || 0) <= 0) deferred = true;
+          if (s.state === 'any' && Number(drop.fleetAssembled || 0) <= 0 && Number(drop.fleetPackaged || 0) <= 0) deferred = true;
           return Object.assign({}, s, { deferred });
         });
     }
@@ -931,7 +936,7 @@
       document.getElementById('allShotsList').innerHTML = all.map((s) => {
         const isDone = done.has(s.key);
         const isSkip = skipped.has(s.key);
-        const badge = isDone ? '✔ Saved' : (isSkip ? '🚫 Skipped' : (s.deferred ? '⏳ Waiting for Loose Car' : '❌ Missing'));
+        const badge = isDone ? '✔ Saved' : (isSkip ? '🚫 Skipped' : (s.deferred ? '⏳ Not Printed / Ready Yet' : '❌ Missing'));
         const cls = isDone ? 'border-emerald-600/60 bg-emerald-950/30' : 'border-slate-700 bg-slate-900';
         return `
           <button onclick="jumpToSlot('${s.key}')" class="w-full p-3 rounded-xl border ${cls} flex items-center justify-between text-left">
