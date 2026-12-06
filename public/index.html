@@ -57,7 +57,7 @@
     <div class="flex items-center gap-2">
       <span class="text-lg">🦙</span>
       <span class="font-black text-sm tracking-wider text-white">LLAMACAM</span>
-      <span class="text-[10px] font-mono text-slate-500">v1.0.5</span>
+      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.6 ↻</button>
     </div>
     <button id="syncPill" onclick="alert(lastSyncError || 'Queue healthy'); flushUploadQueue();" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5 cursor-pointer active:scale-95">
       <span>✔</span> <span>Synced</span>
@@ -706,6 +706,20 @@
       document.getElementById('nlgStudioView').classList.add('hidden');
       document.getElementById('nlgFeedView').classList.remove('hidden');
       renderNlgTiles();
+    }
+
+    async function forceUpdateApp() {
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+      } catch (e) {}
+      window.location.replace(window.location.origin + '/?v=' + Date.now());
     }
 
     const CARD_GUIDE_SLOTS = new Set([
