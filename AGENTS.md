@@ -8,6 +8,11 @@
 - **Race-Condition Immunity:** Never read-modify-write `R2_Media_Cache` blindly. After any R2 photo upload, list the live objects under `drops/{dropId}/` and rebuild the media list from truth.
 - **Smart Loose-Car Gating:** Compute `looseReg = Math.max(0, fleetAssembled - fleetPackaged)` and `looseChase = Math.max(0, chaseAssembled - chasePackaged)` from `Unit_Progress_JSON`. Never prompt for loose photos or loose videos when no loose finished cars exist on the bench.
 - **Hand-to-Wife UX Standard:** Never display raw bracket tags (`[RAW_VID_CAR_CU]`) in primary UI copy. Keep prompts plain-English, preserve the Keep/Retake preview gate, keep the 4-digit Studio PIN gate, and maintain Network-First caching in `sw.js` with a visible version stamp.
+- **Canonical Slot Matrix (`buildSlotsForDrop`):**
+  - *Pre-Decal:* `PRE_DECAL_TOP`, `PRE_DECAL_SIDE`.
+  - *Package Only:* Photos `IMG_CARD_F`, `IMG_CARD_R`, `IMG_CTX_1`, `IMG_CTX_2`, `IMG_PKG_F`, `IMG_PKG_ANG2`, `IMG_PKG_ANG3`; Videos `RAW_VID_CARD_FULL`, `RAW_VID_CARD_CU`.
+  - *Full Custom:* Photos `IMG_LOOSE`, `IMG_DCL_CU`, `IMG_TOP`, `IMG_PKG_F`, `IMG_PKG_R`, `IMG_PKG_WHT`, `IMG_GROUP` (when `plannedTotal > 1`), plus Chase `IMG_CHASE_L`, `IMG_CHASE_P`, `IMG_SET_P` (when `plannedChase > 0`). Videos `RAW_VID_CAR_CU`, `RAW_VID_CAR_FULL`, `RAW_VID_CARD_CU`, `RAW_VID_CARD_FULL`, plus Chase `RAW_VID_CHASE_CAR_CU`, `RAW_VID_CHASE_CARD_FULL` (when `plannedChase > 0`; no non-Chase fallback video slots).
+- **Slot-Aware SVG Viewfinder Guide (`#nlgViewfinderGuide`):** Every photo slot renders a non-destructive SVG alignment overlay over `#nlgVideo` (never baked into `workCanvas` JPEGs), toggleable via `#btnToggleGuide` (default ON, persisted in `localStorage`).
 
 ## 2. Gemini Handoff Protocol (MANDATORY)
 Whenever the user pastes a `=== GEMINI HANDOFF ===` block:

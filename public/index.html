@@ -57,7 +57,7 @@
     <div class="flex items-center gap-2">
       <span class="text-lg">🦙</span>
       <span class="font-black text-sm tracking-wider text-white">LLAMACAM</span>
-      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.8 ↻</button>
+      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.9 ↻</button>
     </div>
     <button id="syncPill" onclick="alert(lastSyncError || 'Queue healthy'); flushUploadQueue();" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5 cursor-pointer active:scale-95">
       <span>✔</span> <span>Synced</span>
@@ -115,25 +115,10 @@
       <div id="nlgPhotoDeck" class="space-y-2.5">
         <div class="relative w-full h-[66vh] min-h-[380px] max-h-[72vh] bg-black rounded-2xl overflow-hidden border-2 border-slate-700 flex items-center justify-center">
           <video id="nlgVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
-          <!-- HOT WHEELS CARD ALIGNMENT GHOST OVERLAY -->
-          <div id="nlgCardGuideOverlay" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center p-4">
-            <svg id="nlgCardGuideSvg" viewBox="0 0 425 650" class="h-[88%] max-w-[88%] w-auto drop-shadow-[0_0_8px_rgba(34,211,238,0.85)]">
-              <!-- Outer Card Silhouette with J-Hook Cutout -->
-              <path d="M 18 0 H 275 Q 290 0 290 15 V 42 Q 290 54 278 54 H 228 Q 222 54 222 46 A 14 14 0 0 0 198 46 V 76 Q 198 88 210 88 H 295 Q 308 88 308 75 V 15 Q 308 0 322 0 H 407 Q 425 0 425 18 V 632 Q 425 650 407 650 H 18 Q 0 650 0 632 V 18 Q 0 0 18 0 Z"
-                    fill="none" stroke="#22d3ee" stroke-width="5" stroke-dasharray="14 10" opacity="0.85"/>
-              <!-- Blister / Bubble Outline (Packaged shots only) -->
-              <rect id="nlgCardBubbleGuide" x="52" y="365" width="321" height="235" rx="28"
-                    fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="10 8" opacity="0.85" class="hidden"/>
-              <!-- Center Alignment Crosshair -->
-              <line x1="192" y1="325" x2="233" y2="325" stroke="#22d3ee" stroke-width="3" opacity="0.6"/>
-              <line x1="212.5" y1="305" x2="212.5" y2="345" stroke="#22d3ee" stroke-width="3" opacity="0.6"/>
-            </svg>
-            <div class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-slate-950/80 border border-cyan-400/50 text-[10px] font-bold text-cyan-300 tracking-wide">
-              ALIGN CARD INSIDE GUIDE
-            </div>
-          </div>
-          <button type="button" id="btnToggleCardGuide" onclick="toggleCardGuideOverlay()" class="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full bg-slate-950/85 border border-slate-700 text-[10px] font-bold text-cyan-300 active:scale-95">
-            📐 Guide
+          <!-- SLOT-AWARE SVG VIEWFINDER GUIDE OVERLAY -->
+          <svg id="nlgViewfinderGuide" viewBox="0 0 360 640" preserveAspectRatio="xMidYMid meet" class="absolute inset-0 w-full h-full opacity-75 pointer-events-none" style="filter: drop-shadow(0 1px 3px rgba(0,0,0,0.9));"></svg>
+          <button type="button" id="btnToggleGuide" onclick="toggleViewfinderGuide()" class="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full bg-slate-950/85 border border-slate-700 text-[10px] font-bold text-cyan-300 active:scale-95">
+            Guide: ON
           </button>
           <div id="nlgFlash" class="absolute inset-0 pointer-events-none"></div>
           <button onclick="snapNlgPhoto()" class="absolute bottom-3 w-20 h-20 rounded-full bg-cyan-500 border-4 border-white shadow-2xl flex items-center justify-center active:scale-90">
@@ -557,50 +542,34 @@
         return [
           { key: 'IMG_CARD_F', label: 'Card Front (Unsealed)', kind: 'photo', deferred: !hasPrintedCard, tips: ['Head-on vertical card', 'Even lighting, no glare'] },
           { key: 'IMG_CARD_R', label: 'Card Rear (Unsealed)', kind: 'photo', deferred: !hasPrintedCard, tips: ['Head-on vertical rear', 'Sharp text and art'] },
+          { key: 'IMG_CTX_1', label: 'Context Shot 1', kind: 'photo', optional: true, deferred: !hasPrintedCard, tips: ['Lifestyle / Brick Shop box or display', 'Bright, inviting framing'] },
+          { key: 'IMG_CTX_2', label: 'Context Shot 2', kind: 'photo', optional: true, deferred: !hasPrintedCard, tips: ['Secondary display angle', 'Highlight scale & packaging'] },
           { key: 'IMG_PKG_F', label: 'Packaged Front', kind: 'photo', deferred: !isPkg, tips: ['Car sealed in blister', 'Upright on turntable, zero glare'] },
           { key: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', kind: 'photo', deferred: !isPkg, tips: ['3/4 angled blister profile', 'Show depth of bubble'] },
           { key: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', kind: 'photo', deferred: !isPkg, tips: ['Opposite side 3/4 angle', 'Clean focus on car inside'] },
-          { key: 'IMG_CTX_1', label: 'Context Shot 1', kind: 'photo', optional: true, deferred: !hasPrintedCard, tips: ['Lifestyle / Brick Shop box or display', 'Bright, inviting framing'] },
-          { key: 'IMG_CTX_2', label: 'Context Shot 2', kind: 'photo', optional: true, deferred: !hasPrintedCard, tips: ['Secondary display angle', 'Highlight scale & packaging'] },
-          { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Packaged)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Full 360° spin on turntable', '2s pause at start & end'] },
-          { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card (Packaged)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Slow macro glide across art & car', '2s pause at start & end'] }
+          { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Packaged Card (360° Spin)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Full 360° spin on turntable', '2s pause at start & end'] },
+          { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Packaged Card (Macro Pan)', kind: 'video', deferred: !isPkg, tips: ['Vertical 9:16', 'Slow macro glide across art & car', '2s pause at start & end'] }
         ];
       }
 
       const slots = [
         { key: 'IMG_LOOSE', label: 'Loose Car (Regular)', kind: 'photo', state: 'loose_reg', tips: ['Black turntable', 'Facing front-right 3/4 angle', 'Deflect windshield glare'] },
-        { key: 'IMG_CHASE_L', label: 'Loose Car (Chase)', kind: 'photo', state: 'loose_chase', reqChase: true, tips: ['Black turntable', 'Match Regular 3/4 angle', 'Highlight chase paint/wheels'] },
         { key: 'IMG_DCL_CU', label: 'Decal Close-Up', kind: 'photo', state: 'loose_reg', tips: ['Macro shot (preferred loose)', 'Pin-sharp livery edges', 'Zero glare on decals'] },
         { key: 'IMG_TOP', label: 'Roof / Top-Down View', kind: 'photo', state: 'loose_reg', tips: ['90° overhead bird’s-eye', 'Car horizontal on turntable', 'Full hood, roof & trunk'] },
         { key: 'IMG_PKG_F', label: 'Package Front (Regular)', kind: 'photo', state: 'pkg', tips: ['Upright on black turntable', 'Head-on vertical card', 'Zero glare across blister'] },
-        { key: 'IMG_CHASE_P', label: 'Package Front (Chase)', kind: 'photo', state: 'pkg_chase', reqChase: true, tips: ['Upright on black turntable', 'Chase badge & car visible', 'Deflect glare off bubble'] },
         { key: 'IMG_PKG_R', label: 'Package Rear (Regular)', kind: 'photo', state: 'pkg', tips: ['Head-on vertical cardback', 'Sharp rear text & graphics'] },
-        { key: 'IMG_SET_P', label: 'Set Shot (Reg + Chase)', kind: 'photo', state: 'pkg_chase', reqChase: true, tips: ['Regular & Chase side-by-side', 'Aligned tops, slight toe-in'] },
-        { key: 'IMG_GROUP', label: 'Group Shot (All Together)', kind: 'photo', state: 'any', reqGroup: true, tips: ['Full batch together (loose or packaged)', 'Crisp focus across the run'] },
         { key: 'IMG_PKG_WHT', label: 'Package Front — White BG', kind: 'photo', state: 'pkg', tips: ['White backdrop / lightbox', 'Head-on vertical card', 'Clean edges for store'] },
+        { key: 'IMG_GROUP', label: 'Group Shot (All Together)', kind: 'photo', state: 'any', reqGroup: true, tips: ['Full batch together (loose or packaged)', 'Crisp focus across the run'] },
+        { key: 'IMG_CHASE_L', label: 'Loose Car (Chase)', kind: 'photo', state: 'loose_chase', reqChase: true, tips: ['Black turntable', 'Match Regular 3/4 angle', 'Highlight chase paint/wheels'] },
+        { key: 'IMG_CHASE_P', label: 'Package Front (Chase)', kind: 'photo', state: 'pkg_chase', reqChase: true, tips: ['Upright on black turntable', 'Chase badge & car visible', 'Deflect glare off bubble'] },
+        { key: 'IMG_SET_P', label: 'Set Shot (Reg + Chase)', kind: 'photo', state: 'pkg_chase', reqChase: true, tips: ['Regular & Chase side-by-side', 'Aligned tops, slight toe-in'] },
 
-        { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card', kind: 'video', state: 'pkg', tips: ['Vertical 9:16', 'Slow macro pan across card & blister edge', 'Keep full car hidden'] },
-        { key: 'RAW_VID_CAR_CU', label: 'Video: Close-Up Car (Reg)', kind: 'video', state: 'loose_reg', tips: ['Vertical 9:16', 'Slow macro glide on wheel lip or body line', 'Do not reveal full car'] },
-        {
-          key: 'RAW_VID_CHASE_CAR_CU',
-          label: hasChase ? 'Video: Close-Up Car (Chase)' : 'Video: Close-Up Roof / Top Pan',
-          kind: 'video',
-          state: hasChase ? 'loose_chase' : 'loose_reg',
-          tips: hasChase
-            ? ['Vertical 9:16', 'Slow macro glide on Chase wheels/livery', 'Moody lighting']
-            : ['Vertical 9:16', 'Slow macro glide across roof & hood livery', 'Moody raking light']
-        },
+        { key: 'RAW_VID_CAR_CU', label: 'Video: Close-Up Car (Regular)', kind: 'video', state: 'loose_reg', tips: ['Vertical 9:16', 'Hold steady 3s before moving — slow macro glide on wheel/decal', 'Keep full car hidden'] },
         { key: 'RAW_VID_CAR_FULL', label: 'Video: Full Car (Loose 360°)', kind: 'video', state: 'loose_reg', tips: ['Vertical 9:16 on tripod', 'Full 360° turntable spin', '2s pause at start & end'] },
-        { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Reg 360°)', kind: 'video', state: 'pkg', tips: ['Vertical 9:16 on tripod', 'Full 360° spin showing front & back', '2s pause at start & end'] },
-        {
-          key: 'RAW_VID_CHASE_CARD_FULL',
-          label: hasChase ? 'Video: Full Card (Chase 360°)' : 'Video: Close-Up Car in Package',
-          kind: 'video',
-          state: hasChase ? 'pkg_chase' : 'pkg',
-          tips: hasChase
-            ? ['Vertical 9:16 on tripod', 'Sealed Chase card full 360° spin', '2s pause at start & end']
-            : ['Vertical 9:16 on tripod', 'Eye-level tight framing on car inside blister', 'Full 360° spin']
-        }
+        { key: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Packaged Card', kind: 'video', state: 'pkg', tips: ['Vertical 9:16', 'Slow macro pan across card & blister edge', 'Keep full car hidden'] },
+        { key: 'RAW_VID_CARD_FULL', label: 'Video: Full Packaged Card (360°)', kind: 'video', state: 'pkg', tips: ['Vertical 9:16 on tripod', 'Full 360° spin showing front & back', '2s pause at start & end'] },
+        { key: 'RAW_VID_CHASE_CAR_CU', label: 'Video: Close-Up Car (Chase)', kind: 'video', state: 'loose_chase', reqChase: true, tips: ['Vertical 9:16', 'Slow macro glide on Chase wheels/livery', 'Moody lighting'] },
+        { key: 'RAW_VID_CHASE_CARD_FULL', label: 'Video: Full Card (Chase 360°)', kind: 'video', state: 'pkg_chase', reqChase: true, tips: ['Vertical 9:16 on tripod', 'Sealed Chase card full 360° spin', '2s pause at start & end'] }
       ];
 
       return slots
@@ -748,9 +717,131 @@
       'IMG_CARD_F', 'IMG_CARD_R', 'IMG_PKG_F', 'IMG_PKG_R', 'IMG_PKG_WHT', 'IMG_CHASE_P'
     ]);
     const CARD_REAR_SLOTS = new Set(['IMG_CARD_R', 'IMG_PKG_R']);
-    const CARD_BUBBLE_SLOTS = new Set(['IMG_PKG_F', 'IMG_PKG_WHT', 'IMG_CHASE_P']);
-    function toggleCardGuideOverlay() {
-      document.getElementById('nlgCardGuideOverlay')?.classList.toggle('hidden');
+    let viewfinderGuideEnabled = localStorage.getItem('llamacam_guide_enabled') !== 'false';
+
+    function updateGuideToggleBtn() {
+      const btn = document.getElementById('btnToggleGuide');
+      if (btn) {
+        btn.innerText = viewfinderGuideEnabled ? 'Guide: ON' : 'Guide: OFF';
+        btn.classList.toggle('text-cyan-300', viewfinderGuideEnabled);
+        btn.classList.toggle('text-slate-400', !viewfinderGuideEnabled);
+      }
+    }
+
+    function toggleViewfinderGuide() {
+      viewfinderGuideEnabled = !viewfinderGuideEnabled;
+      localStorage.setItem('llamacam_guide_enabled', String(viewfinderGuideEnabled));
+      updateGuideToggleBtn();
+      renderViewfinderGuide(currentSlot?.key);
+    }
+
+    function renderViewfinderGuide(slotKey) {
+      const svg = document.getElementById('nlgViewfinderGuide');
+      if (!svg) return;
+      updateGuideToggleBtn();
+      if (!viewfinderGuideEnabled || !slotKey) {
+        svg.innerHTML = '';
+        svg.classList.add('hidden');
+        return;
+      }
+      svg.classList.remove('hidden');
+
+      let markup = '';
+      if (slotKey === 'IMG_CARD_F' || slotKey === 'IMG_PKG_F' || slotKey === 'IMG_CHASE_P' || slotKey === 'IMG_PKG_WHT') {
+        // Die-cut blister card outline with J-hook cutout + lower blister bubble safe-zone + center plumb line
+        markup = `
+          <path d="M 55 48 H 158 Q 166 48 166 56 V 76 Q 166 84 158 84 H 140 Q 134 84 134 78 A 10 10 0 0 0 114 78 V 96 Q 114 104 122 104 H 198 Q 206 104 206 96 V 56 Q 206 48 214 48 H 305 Q 318 48 318 61 V 579 Q 318 592 305 592 H 55 Q 42 592 42 579 V 61 Q 42 48 55 48 Z"
+                fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6"/>
+          <rect x="68" y="340" width="224" height="215" rx="22" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 5"/>
+          <line x1="180" y1="48" x2="180" y2="592" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.7"/>
+        `;
+      } else if (slotKey === 'IMG_CARD_R' || slotKey === 'IMG_PKG_R') {
+        // Mirrored rear card outline with J-hook cutout + QR/spec safe-zone + center plumb line
+        markup = `
+          <g transform="translate(360,0) scale(-1,1)">
+            <path d="M 55 48 H 158 Q 166 48 166 56 V 76 Q 166 84 158 84 H 140 Q 134 84 134 78 A 10 10 0 0 0 114 78 V 96 Q 114 104 122 104 H 198 Q 206 104 206 96 V 56 Q 206 48 214 48 H 305 Q 318 48 318 61 V 579 Q 318 592 305 592 H 55 Q 42 592 42 579 V 61 Q 42 48 55 48 Z"
+                  fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6"/>
+          </g>
+          <rect x="74" y="420" width="212" height="135" rx="12" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 5"/>
+          <line x1="180" y1="48" x2="180" y2="592" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.7"/>
+        `;
+      } else if (slotKey === 'IMG_PKG_ANG2') {
+        // Left-perspective 3/4 angled card & protruding blister bubble
+        markup = `
+          <polygon points="75,78 275,52 275,588 75,562" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6"/>
+          <path d="M 98 345 L 250 335 Q 285 335 288 370 V 505 Q 285 538 250 540 L 98 525 Z" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 5"/>
+          <line x1="175" y1="65" x2="175" y2="575" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.65"/>
+        `;
+      } else if (slotKey === 'IMG_PKG_ANG3') {
+        // Right-perspective 3/4 angled card & protruding blister bubble (mirrored symmetry with ANG2)
+        markup = `
+          <g transform="translate(360,0) scale(-1,1)">
+            <polygon points="75,78 275,52 275,588 75,562" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6"/>
+            <path d="M 98 345 L 250 335 Q 285 335 288 370 V 505 Q 285 538 250 540 L 98 525 Z" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 5"/>
+            <line x1="175" y1="65" x2="175" y2="575" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.65"/>
+          </g>
+        `;
+      } else if (slotKey === 'IMG_LOOSE' || slotKey === 'IMG_CHASE_L') {
+        // Front-right 3/4 diecast car silhouette + wheel-arch circles + turntable base ellipse
+        markup = `
+          <ellipse cx="180" cy="405" rx="145" ry="42" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6" opacity="0.75"/>
+          <path d="M 62 355 Q 60 328 92 318 L 135 282 Q 165 268 220 272 L 268 308 Q 302 318 304 345 L 298 372 H 68 Z"
+                fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="7 5"/>
+          <circle cx="118" cy="368" r="24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 4"/>
+          <circle cx="246" cy="364" r="22" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 4"/>
+        `;
+      } else if (slotKey === 'IMG_TOP' || slotKey === 'PRE_DECAL_TOP') {
+        // 90-degree overhead car footprint + center crosshair
+        markup = `
+          <rect x="60" y="245" width="240" height="150" rx="34" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6"/>
+          <rect x="115" y="262" width="115" height="116" rx="18" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 5"/>
+          <line x1="150" y1="320" x2="210" y2="320" stroke="#22d3ee" stroke-width="2" opacity="0.8"/>
+          <line x1="180" y1="290" x2="180" y2="350" stroke="#22d3ee" stroke-width="2" opacity="0.8"/>
+        `;
+      } else if (slotKey === 'PRE_DECAL_SIDE') {
+        // Flat side-elevation car profile + level ground baseline + wheel-center targets
+        markup = `
+          <line x1="28" y1="392" x2="332" y2="392" stroke="#fbbf24" stroke-width="2" stroke-dasharray="8 6"/>
+          <path d="M 48 366 L 56 332 L 106 322 L 146 286 L 232 286 L 274 322 L 312 334 L 314 366 Z"
+                fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="7 5"/>
+          <circle cx="105" cy="368" r="24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 4"/>
+          <circle cx="256" cy="368" r="24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 4"/>
+          <circle cx="105" cy="368" r="3" fill="#fbbf24"/>
+          <circle cx="256" cy="368" r="3" fill="#fbbf24"/>
+        `;
+      } else if (slotKey === 'IMG_DCL_CU') {
+        // Macro rule-of-thirds framing grid + central decal focus bracket
+        markup = `
+          <line x1="120" y1="120" x2="120" y2="520" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.65"/>
+          <line x1="240" y1="120" x2="240" y2="520" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.65"/>
+          <line x1="36" y1="253" x2="324" y2="253" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.65"/>
+          <line x1="36" y1="387" x2="324" y2="387" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.65"/>
+          <rect x="112" y="252" width="136" height="136" rx="14" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="8 5"/>
+        `;
+      } else if (slotKey === 'IMG_SET_P') {
+        // Side-by-side dual blister card alignment boxes (Regular left, Chase right)
+        markup = `
+          <rect x="22" y="120" width="150" height="400" rx="12" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6"/>
+          <rect x="188" y="120" width="150" height="400" rx="12" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="8 6"/>
+          <line x1="18" y1="120" x2="342" y2="120" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7"/>
+        `;
+      } else if (slotKey === 'IMG_GROUP') {
+        // Staggered multi-car lineup horizon & framing guide
+        markup = `
+          <rect x="24" y="210" width="312" height="220" rx="18" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6"/>
+          <line x1="24" y1="355" x2="336" y2="355" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 5"/>
+          <line x1="180" y1="210" x2="180" y2="430" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.65"/>
+        `;
+      } else if (slotKey === 'IMG_CTX_1' || slotKey === 'IMG_CTX_2') {
+        // 4:5 eBay crop safe-zone rectangle with corner brackets
+        markup = `
+          <rect x="30" y="132" width="300" height="375" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="8 6"/>
+          <path d="M 30 162 V 132 H 60 M 300 132 H 330 V 162 M 30 477 V 507 H 60 M 300 507 H 330 V 477"
+                fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+        `;
+      }
+
+      svg.innerHTML = markup;
     }
 
     function loadNextSlot() {
@@ -783,14 +874,7 @@
       } else {
         document.getElementById('nlgVideoDeck').classList.add('hidden');
         document.getElementById('nlgPhotoDeck').classList.remove('hidden');
-        const guideEl = document.getElementById('nlgCardGuideOverlay');
-        if (guideEl) {
-          guideEl.classList.toggle('hidden', !CARD_GUIDE_SLOTS.has(currentSlot.key));
-          const svgEl = document.getElementById('nlgCardGuideSvg');
-          if (svgEl) svgEl.classList.toggle('scale-x-[-1]', CARD_REAR_SLOTS.has(currentSlot.key));
-          const bubbleEl = document.getElementById('nlgCardBubbleGuide');
-          if (bubbleEl) bubbleEl.classList.toggle('hidden', !CARD_BUBBLE_SLOTS.has(currentSlot.key));
-        }
+        renderViewfinderGuide(currentSlot.key);
         startCamera('nlgVideo');
       }
     }
