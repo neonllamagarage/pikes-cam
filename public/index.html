@@ -57,7 +57,7 @@
     <div class="flex items-center gap-2">
       <span class="text-lg">🦙</span>
       <span class="font-black text-sm tracking-wider text-white">LLAMACAM</span>
-      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.10 ↻</button>
+      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.11 ↻</button>
     </div>
     <button id="syncPill" onclick="alert(lastSyncError || 'Queue healthy'); flushUploadQueue();" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5 cursor-pointer active:scale-95">
       <span>✔</span> <span>Synced</span>
@@ -1273,7 +1273,19 @@
 
     async function bootApp() {
       if (navigator.storage?.persist) navigator.storage.persist();
-      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+      if ('serviceWorker' in navigator) {
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') reg.update();
+          });
+        }).catch(() => {});
+      }
       initIntakeControls();
       await openQueueDB();
       flushUploadQueue();

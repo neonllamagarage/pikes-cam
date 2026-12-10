@@ -1,4 +1,4 @@
-const CACHE_NAME = 'llamacam-v1.0.10';
+const CACHE_NAME = 'llamacam-v1.0.11';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -22,8 +22,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  const isHtml = event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html');
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, isHtml ? { cache: 'no-store' } : undefined)
       .then((res) => {
         const clone = res.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
