@@ -57,7 +57,7 @@
     <div class="flex items-center gap-2">
       <span class="text-lg">🦙</span>
       <span class="font-black text-sm tracking-wider text-white">LLAMACAM</span>
-      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.4 ↻</button>
+      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.9 ↻</button>
     </div>
     <button id="syncPill" onclick="alert(lastSyncError || 'Queue healthy'); flushUploadQueue();" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5 cursor-pointer active:scale-95">
       <span>✔</span> <span>Synced</span>
@@ -165,7 +165,7 @@
   <!-- =========================================================
        TAB 2: PIKE'S 13 RAPID INTAKE (FIREWALLED)
        ========================================================= -->
-  <main id="tab-intake" class="hidden flex-1 flex-col h-[calc(100dvh-112px)] max-w-xl mx-auto w-full p-2 gap-2 overflow-hidden">
+  <main id="tab-intake" class="hidden flex-1 flex-col h-[calc(100dvh-108px)] max-w-xl mx-auto w-full p-2 gap-2 overflow-hidden">
     <div class="relative w-full flex-1 min-h-0 bg-black rounded-2xl overflow-hidden border-2 border-slate-700 flex items-center justify-center">
       <video id="intakeVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
       <div id="intakeFlash" class="absolute inset-0 pointer-events-none"></div>
@@ -1220,7 +1220,9 @@
         ? 'h-[100dvh] overflow-hidden flex flex-col'
         : 'min-h-screen flex flex-col pb-20';
       ['nlg', 'intake', 'verify'].forEach((t) => {
-        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const el = document.getElementById(`tab-${t}`);
+        el.classList.toggle('hidden', t !== tab);
+        if (t === 'intake') el.classList.toggle('flex', t === tab);
         document.getElementById(`nav-${t}`).className = t === tab
           ? 'flex flex-col items-center justify-center gap-0.5 text-cyan-400 font-black text-[11px]'
           : 'flex flex-col items-center justify-center gap-0.5 text-slate-400 font-bold text-[11px]';
