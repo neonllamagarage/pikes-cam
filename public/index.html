@@ -57,7 +57,7 @@
     <div class="flex items-center gap-2">
       <span class="text-lg">🦙</span>
       <span class="font-black text-sm tracking-wider text-white">LLAMACAM</span>
-      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.9 ↻</button>
+      <button type="button" onclick="forceUpdateApp()" class="text-[10px] font-mono text-slate-400 underline active:text-cyan-300" title="Tap to force update">v1.0.10 ↻</button>
     </div>
     <button id="syncPill" onclick="alert(lastSyncError || 'Queue healthy'); flushUploadQueue();" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 flex items-center gap-1.5 cursor-pointer active:scale-95">
       <span>✔</span> <span>Synced</span>
@@ -165,8 +165,8 @@
   <!-- =========================================================
        TAB 2: PIKE'S 13 RAPID INTAKE (FIREWALLED)
        ========================================================= -->
-  <main id="tab-intake" class="hidden flex-1 flex-col h-[calc(100dvh-108px)] max-w-xl mx-auto w-full p-2 gap-2 overflow-hidden">
-    <div class="relative w-full flex-1 min-h-0 bg-black rounded-2xl overflow-hidden border-2 border-slate-700 flex items-center justify-center">
+  <main id="tab-intake" class="hidden flex-1 flex-col h-[calc(100dvh-110px-env(safe-area-inset-bottom))] max-w-xl mx-auto w-full p-2 pb-2 gap-1.5 overflow-hidden">
+    <div class="relative w-full flex-1 min-h-[38dvh] bg-black rounded-2xl overflow-hidden border-2 border-slate-700 flex items-center justify-center">
       <video id="intakeVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
       <div id="intakeFlash" class="absolute inset-0 pointer-events-none"></div>
       <div class="absolute top-2.5 left-2.5 bg-slate-950/90 px-3 py-1 rounded-full border border-slate-700 text-xs font-bold text-white">
@@ -177,7 +177,7 @@
       </button>
     </div>
 
-    <div class="panel shrink-0 rounded-2xl p-2.5 space-y-2">
+    <div class="panel shrink-0 rounded-2xl p-2 space-y-1.5">
       <!-- TYPE + BIN + QTY -->
       <div class="grid grid-cols-12 gap-2">
         <div class="col-span-5">
@@ -209,13 +209,13 @@
       </div>
 
       <!-- THUMBNAIL STRIP -->
-      <div id="intakeStrip" class="bg-slate-950 p-1.5 rounded-xl border border-slate-800 flex items-center gap-2 overflow-x-auto min-h-[48px]">
+      <div id="intakeStrip" class="bg-slate-950 p-1.5 rounded-xl border border-slate-800 flex items-center gap-2 overflow-x-auto min-h-[44px]">
         <span class="text-xs text-slate-500 px-2">Tap shutter above to snap item photos.</span>
       </div>
 
       <div class="flex gap-2">
         <button onclick="clearIntakeTray()" class="px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-slate-300">Clear</button>
-        <button id="btnStageIntake" onclick="stageIntakeItem()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-sm font-black text-white shadow-lg active:scale-95">
+        <button id="btnStageIntake" onclick="stageIntakeItem()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-xs sm:text-sm font-black text-white shadow-lg active:scale-95">
           🚀 STAGE FOR LISTING MANAGER
         </button>
       </div>
@@ -1128,7 +1128,7 @@
 
     function renderBinChips(bins) {
       document.getElementById('recentBinChips').innerHTML = bins.slice(0, 5).map((b) =>
-        `<button onclick="document.getElementById('intakeBin').value='${b}'" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono font-bold text-cyan-300 shrink-0">${b}</button>`
+        `<button onclick="document.getElementById('intakeBin').value='${b}'" class="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[10px] font-mono font-bold text-cyan-300 shrink-0">${b}</button>`
       ).join('');
     }
 
@@ -1177,7 +1177,7 @@
         return;
       }
       strip.innerHTML = intakeShots.map((b64, i) => `
-        <div class="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-700 shrink-0">
+        <div class="relative w-10 h-10 rounded-lg overflow-hidden border border-slate-700 shrink-0">
           <img src="${b64}" class="w-full h-full object-cover">
           <button onclick="intakeShots.splice(${i},1);renderIntakeStrip()" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] w-4 h-4 font-black">✕</button>
         </div>`).join('');
@@ -1217,7 +1217,7 @@
     function switchTab(tab) {
       activeTab = tab;
       document.body.className = tab === 'intake'
-        ? 'h-[100dvh] overflow-hidden flex flex-col'
+        ? 'min-h-[100dvh] overflow-x-hidden flex flex-col pb-16'
         : 'min-h-screen flex flex-col pb-20';
       ['nlg', 'intake', 'verify'].forEach((t) => {
         const el = document.getElementById(`tab-${t}`);
